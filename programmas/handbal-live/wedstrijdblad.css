@@ -88,6 +88,10 @@ h3 {
   gap: 25px
 }
 
+.score > span {
+  font-size: 23px
+}
+
 .score b {
   font-size: 32px
 }
@@ -174,6 +178,10 @@ footer {
   .score {
     gap: 10px;
     font-size: 12px
+  }
+
+  .score > span {
+    font-size: 19px
   }
 
   .score b {
