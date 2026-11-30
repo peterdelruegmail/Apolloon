@@ -3,6 +3,7 @@ import datetime as dt
 import queue
 import threading
 import livescores
+from scrolling_ticker import ScrollingTicker
 import json
 from date_controls import DateField, week_dates, shift_dates
 import ctypes
@@ -413,7 +414,7 @@ class Slideshow:
         self.ticker_bg = self.canvas.create_rectangle(0, 0, 0, 0, fill='#101820', outline='')
         self.ticker_items = [self.canvas.create_text(0, 0, text='', fill='white', anchor='w')]
         self.live_bg = self.canvas.create_rectangle(0, 0, 0, 0, outline='')
-        self.live_items = []
+        self.live_renderer = ScrollingTicker(self.canvas)
         self.live_text = 'Kies een divisie in de instellingen'
         self.live_x = 0.0
         self.live_queue = queue.Queue()
@@ -553,16 +554,11 @@ class Slideshow:
                 self.canvas.coords(item, self.x + i * pitch, h - self.height // 2)
 
     def position_live(self):
-        width = tkfont.Font(family='Arial', size=self.live_fontsize, weight='bold').measure(self.live_text)
-        self.live_pitch = width + self.gap
-        w = self.canvas.winfo_width()
-        count = max(0, int((w - self.live_x) // self.live_pitch)) + 2 if self.live_enabled and self.live_pitch else 0
-        while len(self.live_items) < count:
-            self.live_items.append(self.canvas.create_text(0, 0, anchor='w'))
-        for i, item in enumerate(self.live_items):
-            self.canvas.itemconfigure(item, text=self.live_text, fill=self.live_color,
-                font=('Arial', self.live_fontsize, 'bold'), state='normal' if i < count else 'hidden')
-            self.canvas.coords(item, self.live_x + i * self.live_pitch, self.live_height // 2)
+        self.live_x = self.live_renderer.render(
+            self.live_text, ('Arial', self.live_fontsize, 'bold'),
+            self.live_color, self.live_enabled, self.gap,
+            self.live_x, self.live_height // 2)
+        self.live_pitch = self.live_renderer.pitch
 
     def refresh_live(self, now):
         try:

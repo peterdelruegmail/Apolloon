@@ -1,3 +1,7 @@
+VERSIE 8 - LANGE UITSLAGENTICKER
+De ticker blijft doorlopen bij lange lijsten met alle Apolloon-wedstrijden.
+Vervang de executable en bewaar je bestaande settings.ini en afbeeldingen.
+
 KEUZE VAN DE WEDSTRIJDEN
 Onder 'Wedstrijden en periode' kies je bij 'Wedstrijden van':
 - Alle matchen van Apolloon Spurs: heren, dames, jeugd en bekers, thuis en uit.

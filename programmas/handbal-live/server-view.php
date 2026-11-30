@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/team-names.php';
 
 /** All dynamic markup is escaped here before it is sent to the browser. */
 function viewEscape(?string $value): string {
@@ -43,9 +44,9 @@ function viewTeam(array $game, string $side): string {
         && in_array($parts['host'] ?? '', ['www.clubee.com', 'clubee.com',
             'clubee-websites-prod.s3.eu-central-1.amazonaws.com', 'd28kyj1r8oju1l.cloudfront.net'], true)) {
         $html .= '<img loading="lazy" src="' . viewEscape($logo) . '" alt="'
-            . viewEscape('Logo ' . $game[$side]) . '">';
+            . viewEscape('Logo ' . displayTeamName($game[$side])) . '">';
     }
-    return $html . '<div>' . viewEscape($game[$side]) . '</div></div>';
+    return $html . '<div>' . viewEscape(displayTeamName($game[$side])) . '</div></div>';
 }
 function viewMatches(array $games): string {
     $html = '';
@@ -75,8 +76,8 @@ function viewTicker(array $games): string {
         if (!empty($game['notUpdated'])) $score .= ' (niet bijgewerkt)';
         $html .= '<span class="match"><time datetime="' . viewEscape($game['date']) . '">'
             . viewEscape(substr($game['date'], 8, 2) . '/' . substr($game['date'], 5, 2) . ' ' . ($game['time'] ?? ''))
-            . '</time><span>' . viewEscape($game['home']) . '</span><strong class="score">'
-            . viewEscape($score) . '</strong><span>' . viewEscape($game['away']) . '</span></span>';
+            . '</time><span>' . viewEscape(displayTeamName($game['home'])) . '</span><strong class="score">'
+            . viewEscape($score) . '</strong><span>' . viewEscape(displayTeamName($game['away'])) . '</span></span>';
     }
     return $html;
 }

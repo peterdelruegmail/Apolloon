@@ -35,3 +35,19 @@ py -m PyInstaller --onefile --windowed --name Slideshow-livescores slideshow.py
 ```
 
 Kopieer `competitions.json` en `settings.ini` naast de exe in de map `dist`. Plaats daar ook de afbeeldingsmap of kies je eigen map via de instellingen.
+
+## Herstel lange uitslagenticker (v8)
+
+De uitslagenticker tekent alleen de zichtbare korte tekststukken. Dit voorkomt
+het stilvallen van lange lijsten met alle Apolloon-wedstrijden wanneer Windows
+een ver naar links verschoven tekst niet meer correct tekent. De volledige
+wedstrijdlijst blijft behouden. Letterbreedtes worden alleen bij gewijzigde
+tekst of letterinstellingen opnieuw berekend.
+
+Werk bij door de nieuwe executable te vervangen, of pak het v8-pakket uit in
+een nieuwe map en kopieer je bestaande settings.ini ernaartoe. Bewaar je eigen
+afbeeldingen en competitions.json. De bestaande Python-bibliotheken in
+requirements.txt volstaan; er zijn geen extra bibliotheken nodig.
+
+Ploegnamen worden in de ticker getoond zonder de laatste afsluitende
+haakjesgroep, bijvoorbeeld Apolloon Spurs (M) wordt Apolloon Spurs.

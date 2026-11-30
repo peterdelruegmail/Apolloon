@@ -32,6 +32,7 @@
  <div class="team away"><div id="away-name"></div><span class="category" id="away-category"></span></div>
 </main>
 <p id="message" role="status">Wedstrijd laden.</p>
+<script src="team-names.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const id=new URLSearchParams(location.search).get('match');
@@ -43,7 +44,7 @@ function kickoff(game){
  return date+(/^\d{2}:\d{2}$/.test(game.startTime||'')?' om '+game.startTime:'');
 }
 function renderTeam(side,name,url){
- const parts=name.match(/^(.*?)\s*(\([^()]+\))$/);$(side+'-name').textContent=parts?parts[1]:name;$(side+'-category').textContent=parts?parts[2]:'';
+ name=displayTeamName(name);$(side+'-name').textContent=name;$(side+'-category').textContent='';
  const img=$(side+'-logo'),box=$(side+'-box');
  if(url){try{const parsed=new URL(url);if(parsed.protocol==='https:'){
   if(img.getAttribute('src')!==parsed.href){box.hidden=true;img.alt='Logo '+name;img.onload=()=>{box.hidden=false;};img.onerror=()=>{box.hidden=true;};img.src=parsed.href;}
@@ -57,7 +58,7 @@ async function refresh(){
   const data=await response.json();if(!response.ok)throw Error(data.error||'De stand kon niet worden opgehaald.');
   const g=data.game;renderTeam('home',g.home,g.homeLogo);renderTeam('away',g.away,g.awayLogo);
   const planned=kickoff(g);
-  $('score').textContent=g.score||'-';document.title=g.home+' - '+g.away+' | '+(g.score||planned||'Wedstrijd');
+  $('score').textContent=g.score||'-';document.title=displayTeamName(g.home)+' - '+displayTeamName(g.away)+' | '+(g.score||planned||'Wedstrijd');
   lastSuccess=new Date(data.checkedAt).toLocaleTimeString('nl-BE',{timeZone:'Europe/Brussels'});
   $('message').textContent=g.score?'':planned;
  }catch(e){$('message').textContent=(e.name==='TimeoutError'?'Clubee reageert niet.':e.message)+(lastSuccess?' Laatste geslaagde controle: '+lastSuccess+'.':'');}

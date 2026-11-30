@@ -88,4 +88,15 @@ foreach ([['id' => '201', 'team1' => ['name' => 'Apolloon U16'], 'team2' => ['na
 }
 check(array_column(viewSelectGames(array_values($clubGames), '2026-11-24', '2026-11-24', false), 'id')
     === ['201', '202'], 'Club calendar includes home and away teams across divisions, excludes other clubs');
+
+foreach (json_decode(file_get_contents(__DIR__ . '/team-name-cases.json'), true, 512, JSON_THROW_ON_ERROR) as [$name, $expected]) {
+    check(displayTeamName($name) === $expected, 'Displayed name: ' . $name);
+}
+$named = array_replace($base, ['home' => 'Apolloon & Spurs (M)', 'away' => 'Gent (U16)']);
+foreach ([viewMatches([$named]), viewTicker([$named])] as $markup) {
+    check(str_contains($markup, 'Apolloon &amp; Spurs') && !str_contains($markup, '(M)'), 'Home name shortened and escaped');
+    check(str_contains($markup, 'Gent') && !str_contains($markup, '(U16)'), 'Away name shortened');
+}
+check($named['home'] === 'Apolloon & Spurs (M)', 'Source names remain intact');
+
 echo "All server view regression checks passed.\n";

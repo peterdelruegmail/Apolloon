@@ -116,5 +116,26 @@ class SettingsChoiceTests(unittest.TestCase):
                 restored.root.destroy()
 
 
+
+class TeamNameTests(unittest.TestCase):
+    def test_display_names_match_shared_web_cases(self):
+        import json
+        from pathlib import Path
+        cases = Path(__file__).resolve().parents[2] / '.github/tests/team-name-cases.json'
+        for name, expected in json.loads(cases.read_text(encoding='utf-8')):
+            with self.subTest(name=name):
+                self.assertEqual(livescores.display_team_name(name), expected)
+
+    def test_ticker_shortens_both_teams_without_changing_source(self):
+        match = game('1', home='Apolloon (M)', away='Gent (U16)')
+        rendered = livescores.ticker_text([match])
+        self.assertIn('Apolloon', rendered)
+        self.assertIn('Gent', rendered)
+        self.assertNotIn('(M)', rendered)
+        self.assertNotIn('(U16)', rendered)
+        self.assertEqual(match['home'], 'Apolloon (M)')
+        self.assertEqual(match['away'], 'Gent (U16)')
+
+
 if __name__ == '__main__':
     unittest.main()

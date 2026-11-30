@@ -161,7 +161,23 @@ def load_scores(source, start, end):
                 selected[i]['score'] = (selected[i]['score'] or '—') + ' (niet bijgewerkt)'
     return selected, failures
 
+def display_team_name(value):
+    """Remove just the final balanced parenthesized suffix for display."""
+    name = value.strip()
+    if not name.endswith(')'):
+        return name
+    depth = 0
+    for index in range(len(name) - 1, -1, -1):
+        if name[index] == ')':
+            depth += 1
+        elif name[index] == '(':
+            depth -= 1
+            if depth == 0:
+                return name[:index].rstrip()
+    return name
+
+
 def ticker_text(games):
-    return '   •   '.join(f"{g['date'][8:10]}/{g['date'][5:7]} {g['time']}  {g['home']}  {g['score'] or '—'}  {g['away']}" for g in games) or 'Geen wedstrijden in het gekozen datumbereik'
+    return '   •   '.join(f"{g['date'][8:10]}/{g['date'][5:7]} {g['time']}  {display_team_name(g['home'])}  {g['score'] or '—'}  {display_team_name(g['away'])}" for g in games) or 'Geen wedstrijden in het gekozen datumbereik'
 
 

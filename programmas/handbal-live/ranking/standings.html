@@ -116,6 +116,7 @@
     </div>
   </div>
 
+  <script src="../team-names.js?v=1"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const league = params.get("league") || "Heren1";
@@ -174,7 +175,7 @@
         if (typeof row.logo === "string" && /^https:\/\//i.test(row.logo)) {
           html += `<img src="${escapeHtml(row.logo)}" alt="" loading="lazy" onerror="this.style.display='none'" />`;
         }
-        html += `<span>${escapeHtml(row.team)}</span></td>`;
+        html += `<span>${escapeHtml(displayTeamName(row.team))}</span></td>`;
         html += `<td>${escapeHtml(row.mp)}</td>`;
         html += `<td>${escapeHtml(row.w)}</td>`;
         html += `<td>${escapeHtml(row.d)}</td>`;
