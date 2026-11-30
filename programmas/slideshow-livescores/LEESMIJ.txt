@@ -1,3 +1,7 @@
+VERSIE 9 - APOLLOON SPURS ZONDER HBC
+Ploegnamen zoals HBC Apolloon Spurs U14 verschijnen als Apolloon Spurs U14.
+Bewaar bij het bijwerken je bestaande settings.ini en afbeeldingen.
+
 VERSIE 8 - LANGE UITSLAGENTICKER
 De ticker blijft doorlopen bij lange lijsten met alle Apolloon-wedstrijden.
 Vervang de executable en bewaar je bestaande settings.ini en afbeeldingen.

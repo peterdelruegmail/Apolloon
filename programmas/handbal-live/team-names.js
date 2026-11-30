@@ -1,7 +1,7 @@
 "use strict";
 // Remove only the final balanced parenthesized suffix from a displayed team name.
 function displayTeamName(value) {
- const name = String(value ?? "").trim();
+ const name = String(value ?? "").trim().replace(/^HBC\s+(?=Apolloon\s+Spurs\b)/i, "");
  if (!name.endsWith(")")) return name;
  let depth = 0;
  for (let i = name.length - 1; i >= 0; i--) {

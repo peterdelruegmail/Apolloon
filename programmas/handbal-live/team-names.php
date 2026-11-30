@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /** Keep original names for matching; shorten only their displayed form. */
 function displayTeamName(string $value): string {
-    $name = trim($value);
+    $name = preg_replace('/^HBC\s+(?=Apolloon\s+Spurs\b)/iu', '', trim($value));
     if (!str_ends_with($name, ')')) return $name;
     $depth = 0;
     for ($i = strlen($name) - 1; $i >= 0; $i--) {

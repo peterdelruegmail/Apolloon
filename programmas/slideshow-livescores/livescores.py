@@ -163,7 +163,7 @@ def load_scores(source, start, end):
 
 def display_team_name(value):
     """Remove just the final balanced parenthesized suffix for display."""
-    name = value.strip()
+    name = re.sub(r'^HBC\s+(?=Apolloon\s+Spurs\b)', '', value.strip(), flags=re.I)
     if not name.endswith(')'):
         return name
     depth = 0

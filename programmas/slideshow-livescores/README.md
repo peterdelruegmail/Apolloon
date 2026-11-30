@@ -49,5 +49,7 @@ een nieuwe map en kopieer je bestaande settings.ini ernaartoe. Bewaar je eigen
 afbeeldingen en competitions.json. De bestaande Python-bibliotheken in
 requirements.txt volstaan; er zijn geen extra bibliotheken nodig.
 
+Bij HBC Apolloon Spurs vervalt ook het voorvoegsel HBC, inclusief bij jeugdploegen.
+
 Ploegnamen worden in de ticker getoond zonder de laatste afsluitende
 haakjesgroep, bijvoorbeeld Apolloon Spurs (M) wordt Apolloon Spurs.
