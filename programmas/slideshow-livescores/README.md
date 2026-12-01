@@ -53,3 +53,15 @@ Bij HBC Apolloon Spurs vervalt ook het voorvoegsel HBC, inclusief bij jeugdploeg
 
 Ploegnamen worden in de ticker getoond zonder de laatste afsluitende
 haakjesgroep, bijvoorbeeld Apolloon Spurs (M) wordt Apolloon Spurs.
+
+## Betrouwbaarheid uitslagen en planning (v10)
+
+Een uitslag verschijnt alleen als Clubee beide scores doorgeeft. Een ontbrekende
+score wordt niet meer door nul vervangen; een expliciete 0-0 blijft zichtbaar.
+Bij een verplaatsing neemt de ticker datum en uur samen over uit de wedstrijdbron.
+Wedstrijden die daardoor buiten de gekozen periode vallen, verdwijnen uit de lijst.
+Ochtendwedstrijden staan ook bij een uur zonder voorloopnul in de juiste volgorde.
+
+Vervang voor deze update de executable. Je bestaande settings.ini,
+competitions.json en afbeeldingen kunnen blijven staan. De bestaande bibliotheken
+in requirements.txt volstaan; er zijn geen extra afhankelijkheden.

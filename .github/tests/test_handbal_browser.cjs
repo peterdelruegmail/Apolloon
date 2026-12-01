@@ -56,30 +56,48 @@ async function run() {
  assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "apolloon", "Week navigation retains club selection");
 
  const listeners = {};
+ let widthReads = 0, resize;
+ const offsets = {};
  const tickerElements = Object.fromEntries(["games", "track", "viewport", "status", "pause"].map(id => [id, {
-  textContent: "", innerHTML: "", style: {}, clientWidth: 500,
-  getBoundingClientRect: () => ({width: 200}),
+  textContent: "", innerHTML: "", style: {
+   setProperty(name, value) { offsets[name] = value; },
+   removeProperty(name) { delete offsets[name]; }
+  }, clientWidth: 500,
+  getBoundingClientRect() { widthReads++; return {width: 200}; },
+  cloneNode() { return {removeAttribute() {}, classList: {add() {}}, setAttribute() {}}; },
   addEventListener(name, callback) { listeners[id + ":" + name] = callback; },
   querySelectorAll: () => [], append() {}, setAttribute() {}
  }]));
- let frame;
+ let frame, tickerTimer;
+ let tickerPayload = {
+  html: "Geen wedstrijden van Apolloon Spurs in deze periode", hasGames: false, warning: "", checkedAt: "12:00:00"
+ };
  const tickerContext = vm.createContext({
   document: {getElementById: id => tickerElements[id], body: {classList: {toggle() {}}}},
   location: {search: "?speed=99&start=2026-01-01&end=2026-01-07"},
   matchMedia: () => ({matches: false, addEventListener() {}}),
-  ResizeObserver: class { observe() {} }, URLSearchParams, AbortSignal, Error,
-  requestAnimationFrame(callback) { frame = callback; }, setTimeout() {},
-  async fetch(url) { requested = url; return {ok: true, json: async () => ({
-   html: "Geen wedstrijden van Apolloon Spurs in deze periode", hasGames: false, warning: "", checkedAt: "12:00:00"
-  })}; }
+  ResizeObserver: class { constructor(callback) { resize = callback; } observe() {} }, URLSearchParams, AbortSignal, Error,
+  requestAnimationFrame(callback) { frame = callback; }, setTimeout(callback) { tickerTimer = callback; },
+  async fetch(url) { requested = url; return {ok: true, json: async () => tickerPayload}; }
  });
  vm.runInContext(fs.readFileSync(path.join(root, "ticker.js"), "utf8"), tickerContext);
  await new Promise(resolve => setImmediate(resolve));
  assert(requested.includes("view=ticker") && requested.includes("start=2026-01-01"));
  frame(1000); frame(2000);
- assert.equal(tickerElements.track.style.transform, "", "Empty ticker does not scroll");
+ assert.equal(offsets["--ticker-offset"], undefined, "Empty ticker does not scroll");
+ tickerPayload = {...tickerPayload, html: '<span class="match">Apolloon 12 - 10</span>', hasGames: true};
+ await tickerTimer();
+ const readsAfterRender = widthReads;
+ frame(2100); frame(2200);
+ assert.equal(offsets["--ticker-offset"], "-19.8px", "Ticker advances at the configured speed");
+ assert.equal(widthReads, readsAfterRender, "Animation frames reuse the width measured on render or resize");
+ resize();
+ assert.equal(widthReads, readsAfterRender + 1, "Resizing measures the content again");
  listeners["pause:click"]();
  assert.equal(tickerElements.pause.textContent, "Afspelen", "Pause remains available");
+ const pausedOffset = offsets["--ticker-offset"];
+ frame(2300);
+ assert.equal(offsets["--ticker-offset"], pausedOffset, "Paused ticker stays still");
  console.log("All browser regression checks passed.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

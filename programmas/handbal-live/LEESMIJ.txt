@@ -7,8 +7,8 @@ Vereisten
 Installeren
 1. Maak in de publieke map van jullie website een map handbal-live.
    De publieke map heet vaak public_html, www of httpdocs.
-2. Upload index.html, score.html, styles.css, api.php, match.php, competitions.php en
-   clubee.php samen naar die map.
+2. Upload de volledige inhoud van programmas/handbal-live naar die map,
+   inclusief de CSS- en JavaScript-bestanden en de submap ranking.
 3. Open https://jullie-domein.be/handbal-live/ in de browser.
 
 OUDE PAGINA / CACHE
@@ -53,13 +53,25 @@ De mobiele weergave heeft meer hoogte nodig: gebruik bijvoorbeeld 360 pixels
 voor het iframe op mobiel (meer bij erg lange namen), tegenover 140 op desktop.
 
 KLEUREN AANPASSEN
-Beide pagina's tonen standaard zwarte tekst op een witte achtergrond.
-Pas de kleurwaarden bovenaan styles.css aan. Bijvoorbeeld:
+styles.css bevat de gedeelde kleuren voor het overzicht en de scorepagina.
+Pas de kleurwaarden bovenaan dat bestand aan. Bijvoorbeeld:
   --page-background: #ffffff;  (achtergrond)
   --text-color: #000000;       (tekst en score)
   --secondary-text: #444444;   (meldingen en toelichting)
 Upload daarna alleen styles.css opnieuw. Ververs met Ctrl+F5 als de browser
 nog de oude kleuren toont. styles.css moet naast de HTML-bestanden staan.
+
+De overige opmaak staat in afzonderlijke CSS-bestanden:
+- index.css: competitieformulier en wedstrijdkaarten.
+- score.css: losse scorepagina en mobiele weergave.
+- ticker.css: bewegende wedstrijdbalk.
+- ticker-voorbeeld.css: voorbeeldpagina en iframe-afmetingen.
+- wedstrijdblad.css: wedstrijdblad en afdrukweergave.
+- ranking/standings.css: rangschikking.
+
+Upload bij deze update de gewijzigde HTML/JavaScript-bestanden en alle nieuwe
+CSS-bestanden samen. Het gedownloade wedstrijdblad neemt de actuele CSS mee,
+zodat het bestand zonder internetverbinding en met dezelfde afdrukopmaak werkt.
 
 Controle na upload
 - Controleer of de wedstrijdkeuze wordt gevuld.

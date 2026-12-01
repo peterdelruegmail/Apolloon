@@ -108,6 +108,7 @@ function viewSelectGames(array $games, string $from, string $to, bool $apolloon)
     $games = array_values(array_filter($games, fn($game) => $game['date'] >= $from && $game['date'] <= $to));
     $isApolloon = static fn($game): int => preg_match('/apolloon/i', $game['home'] . ' ' . $game['away']);
     usort($games, fn($a, $b) => ($apolloon ? $isApolloon($b) - $isApolloon($a) : 0)
-        ?: strcmp($a['date'], $b['date']) ?: strcmp($a['time'] ?? '', $b['time'] ?? ''));
+        ?: strcmp($a['date'], $b['date'])
+        ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
     return $games;
 }

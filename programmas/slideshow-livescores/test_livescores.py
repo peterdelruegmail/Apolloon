@@ -72,6 +72,54 @@ class ClubScoresTests(unittest.TestCase):
         self.assertTrue(livescores.valid_source(livescores.ROOT + '/first-division-m--982001v4'))
         self.assertFalse(livescores.valid_source('https://example.org/testv4'))
 
+    def test_partial_score_does_not_invent_zero(self):
+        import json
+        for values, expected in [({'score1': 3}, None), ({'score2': 4}, None),
+                                 ({'score1': 0, 'score2': 0}, '0 - 0'),
+                                 ({'score1': '12', 'score2': 14}, '12 - 14')]:
+            with self.subTest(values=values), patch.object(livescores, 'fetch',
+                    return_value=json.dumps(dict(id=1, **values))):
+                self.assertEqual(livescores.live_game(game('1'))['score'], expected)
+
+    def test_api_reschedule_updates_date_and_wall_clock_together(self):
+        import json
+        payload = dict(id=1, start_date='2026-11-25T09:30:00+00:00')
+        with patch.object(livescores, 'fetch', return_value=json.dumps(payload)):
+            result = livescores.live_game(game('1'))
+        self.assertEqual((result['date'], result['time']), ('2026-11-25', '09:30'))
+        payload['date_unknown'] = True
+        with patch.object(livescores, 'fetch', return_value=json.dumps(payload)):
+            result = livescores.live_game(game('1'))
+        self.assertEqual((result['date'], result['time']), ('2026-11-24', '19:00'))
+        payload.update(date_unknown=False, time_unknown=True)
+        with patch.object(livescores, 'fetch', return_value=json.dumps(payload)):
+            self.assertEqual(livescores.live_game(game('1'))['time'], '')
+
+    def test_rescheduled_scores_are_filtered_and_ordered_again(self):
+        calendar = [game('1'), game('2'), game('3')]
+        refreshed = {'1': game('1', time='12:00'), '2': game('2', time='9:30'),
+                     '3': game('3', date='2026-11-25')}
+        with patch.object(livescores, 'club_games', return_value=calendar), \
+             patch.object(livescores, 'live_game', side_effect=lambda g: refreshed[g['id']]):
+            selected, failures = livescores.load_scores(livescores.CLUB_SOURCE,
+                                                       '2026-11-24', '2026-11-24')
+        self.assertEqual([g['id'] for g in selected], ['2', '1'])
+        self.assertEqual(failures, 0)
+
+    def test_club_calendar_orders_unpadded_morning_before_noon(self):
+        with patch.object(livescores, 'competitions', return_value=self.items), \
+             patch.object(livescores, 'games', return_value=[game('1', time='12:00'),
+                                                            game('2', time='9:30')]):
+            self.assertEqual([g['id'] for g in livescores.club_games()], ['2', '1'])
+
+    def test_division_calendar_orders_unpadded_morning_before_noon(self):
+        cards = ''.join(f'<a href="/games/{identifier}"><strong>Apolloon</strong>'
+                        f'<strong>Gent</strong><p>24/11/2026</p><p>{hour}</p></a>'
+                        for identifier, hour in [('1', '12:00'), ('2', '9:30')])
+        with patch.object(livescores, 'fetch', return_value=cards):
+            self.assertEqual([g['id'] for g in livescores.games(livescores.ROOT + '/testv4')],
+                             ['2', '1'])
+
 
 class SettingsChoiceTests(unittest.TestCase):
     def test_choices_save_reload_and_old_division_settings(self):

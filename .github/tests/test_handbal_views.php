@@ -44,6 +44,9 @@ check($parsed[0]['home'] === 'Apolloon & Spurs' && $parsed[0]['score'] === '0 - 
 check($parsed[0]['date'] === '2026-11-24' && $parsed[0]['time'] === '9:30', 'Match date/time retained');
 check(competitionParseGames(str_replace('24/11/2026', '31/02/2026', $fixture)) === [], 'Invalid upstream date skipped');
 check(competitionParseGames('<p>Service unavailable</p>') === [], 'Unknown HTML does not become a match');
+$cdnLogo = 'https://d28kyj1r8oju1l.cloudfront.net/logo.png';
+check(logoUrl($cdnLogo) === $cdnLogo, 'Clubee CDN logo accepted consistently with score pages');
+check(logoUrl('https://evil.example/logo.png') === null, 'Unapproved logo host rejected');
 $menu = [];
 findCompetitionMenu(['name' => 'COMPETITION', 'children' => [['name' => 'Men', 'children' =>
     [['name' => 'Division 1', 'url' => 'testv4', 'page' => ['type' => 'results']]]]]], $menu);
@@ -57,6 +60,11 @@ check(array_column(viewSelectGames($games, '2026-11-24', '2026-11-25', true), 'i
     === ['124', '/handballbelgium/games/123'], 'Inclusive filtering and Apolloon first');
 check(viewSelectGames($games, '2026-11-24', '2026-11-25', false)[0]['id'] === '/handballbelgium/games/123',
     'Chronological sort when Apolloon first is off');
+$sameDay = [array_replace($base, ['id' => '301', 'time' => '12:00']),
+    array_replace($base, ['id' => '302', 'time' => '9:30']),
+    array_replace($base, ['id' => '303', 'time' => '09:45'])];
+check(array_column(viewSelectGames($sameDay, '2026-11-24', '2026-11-24', false), 'id')
+    === ['302', '303', '301'], 'Morning matches sort before afternoon with padded or unpadded hours');
 
 $unsafe = array_replace($base, ['home' => '<script>alert(1)</script>', 'away' => '" onmouseover="evil',
     'homeLogo' => 'javascript:alert(1)', 'awayLogo' => 'https://evil.example/pixel.png']);
@@ -88,6 +96,24 @@ foreach ([['id' => '201', 'team1' => ['name' => 'Apolloon U16'], 'team2' => ['na
 }
 check(array_column(viewSelectGames(array_values($clubGames), '2026-11-24', '2026-11-24', false), 'id')
     === ['201', '202'], 'Club calendar includes home and away teams across divisions, excludes other clubs');
+
+$liveGame = ['id' => '201', 'score' => '12 - 10', 'cancelled' => false];
+$liveMatch = ['id' => 201, 'team1' => [], 'team2' => [], 'score1' => 13, 'score2' => 11];
+foreach ([null, ['id' => 201], array_replace($liveMatch, ['id' => 202]),
+    array_replace($liveMatch, ['score2' => null]),
+    array_replace($liveMatch, ['score1' => null, 'score2' => null])] as $invalidUpdate) {
+    $unchanged = $liveGame;
+    check(!tickerUpdateGame($unchanged, $invalidUpdate) && $unchanged === $liveGame,
+        'Failed or incomplete live update retains the known score');
+}
+check(tickerUpdateGame($liveGame, $liveMatch) && $liveGame['score'] === '13 - 11', 'Complete live score applied');
+check(tickerUpdateGame($liveGame, array_replace($liveMatch, ['score1' => 0, 'score2' => 0]))
+    && $liveGame['score'] === '0 - 0', 'Explicit live zero score remains valid');
+$upcoming = ['id' => '201', 'score' => null, 'cancelled' => false];
+check(tickerUpdateGame($upcoming, array_replace($liveMatch, ['score1' => null, 'score2' => null]))
+    && $upcoming['score'] === null, 'Upcoming match without a score is valid');
+check(tickerUpdateGame($liveGame, array_replace($liveMatch, ['cancelled' => true, 'score1' => null, 'score2' => null]))
+    && $liveGame['cancelled'] && $liveGame['score'] === null, 'Cancellation applied without a score');
 
 foreach (json_decode(file_get_contents(__DIR__ . '/team-name-cases.json'), true, 512, JSON_THROW_ON_ERROR) as [$name, $expected]) {
     check(displayTeamName($name) === $expected, 'Displayed name: ' . $name);

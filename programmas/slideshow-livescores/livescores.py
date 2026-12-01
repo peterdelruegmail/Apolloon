@@ -105,7 +105,7 @@ def games(source):
             'score': next((v for v in values if re.fullmatch(r'\d+\s*[-–]\s*\d+', v)), None)}
     if not found:
         raise ValueError('Geen herkenbare wedstrijden gevonden voor deze divisie.')
-    return sorted(found.values(), key=lambda g: (g['date'], g['time']))
+    return sorted(found.values(), key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
 
 def live_game(game):
     data = json.loads(fetch('https://apiv3.clubee.com/scenes/' + game['id'] + '?language=en', True))
@@ -115,9 +115,12 @@ def live_game(game):
         return str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) and re.fullmatch(r'\d+', str(value)) else None
     a, b = score(data.get('score1')), score(data.get('score2'))
     game = dict(game)
-    game['score'] = f'{a or "0"} - {b or "0"}' if a is not None or b is not None else None
-    if isinstance(data.get('start_date'), str):
-        game['time'] = data['start_date'][11:16]
+    game['score'] = f'{a} - {b}' if a is not None and b is not None else None
+    if isinstance(data.get('start_date'), str) and not data.get('date_unknown'):
+        # Clubee displays the API wall clock directly, despite its UTC suffix.
+        stamp = dt.datetime.fromisoformat(data['start_date'])
+        game['date'] = stamp.date().isoformat()
+        game['time'] = '' if data.get('time_unknown') else stamp.strftime('%H:%M')
     return game
 
 def club_games():
@@ -141,7 +144,7 @@ def club_games():
     if failures:
         raise ConnectionError('Clubkalender onvolledig; niet alle reeksen konden worden gelezen. '
                               + '; '.join(failures))
-    ordered = sorted(found.values(), key=lambda g: (g['date'], g['time'], g['id']))
+    ordered = sorted(found.values(), key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
     _club_calendar = (time.monotonic(), ordered)
     return [dict(game) for game in ordered]
 
@@ -159,6 +162,8 @@ def load_scores(source, start, end):
                 failures += 1
                 # Do not silently label a schedule-page score as current.
                 selected[i]['score'] = (selected[i]['score'] or '—') + ' (niet bijgewerkt)'
+    selected = [g for g in selected if start <= g['date'] <= end]
+    selected.sort(key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
     return selected, failures
 
 def display_team_name(value):

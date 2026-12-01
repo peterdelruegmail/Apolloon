@@ -1,13 +1,13 @@
 # Programma's van Apolloon
 
-Recentste lokaal gevonden versies, opgeslagen op 21 november 2026.
+Broncode en gebruiksinstructies voor de webtoepassing en Windows-slideshow.
 
-- [Handbal Live](handbal-live/): webversie met Clubee-wedstrijden en scores; lokaal pakket van 6 november 2026. Vereist webhosting met PHP; GitHub Pages voert PHP niet uit.
-- [Slideshow met livescores](slideshow-livescores/): Python-broncode van versie 5, uit de uitvoermap van 7 november 2026, met voorbeeldinstellingen en de gebruiksuitleg uit versie 4.
+- [Handbal Live](handbal-live/): webversie met Clubee-wedstrijden, scores, rangschikkingen, wedstrijdbladen en een ticker. Vereist webhosting met PHP; GitHub Pages voert PHP niet uit.
+- [Slideshow met livescores](slideshow-livescores/): Python-broncode, voorbeeldinstellingen en gebruiksuitleg voor de Windows-versie.
 
 ## Windows-download
 
-[Download Slideshow met livescores v5 via GitHub Releases](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v5).
+[Download Slideshow met livescores v10 via GitHub Releases](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v10).
 
 Download daar Slideshow-livescores.exe, competitions.json en settings.ini en plaats ze in dezelfde map. Start de exe en kies je afbeeldingsmap, competitie en periode. Python installeren is niet nodig.
 

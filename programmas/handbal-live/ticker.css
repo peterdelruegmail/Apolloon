@@ -49,6 +49,10 @@ main {
     width: max-content
 }
 
+#track {
+    transform: translateX(var(--ticker-offset, 0px))
+}
+
 .games {
     gap: 48px;
     padding-right: 48px;

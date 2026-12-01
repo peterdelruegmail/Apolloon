@@ -9,6 +9,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reducedMotion.matches;
 let hovering = false;
 let offset = 0;
+let gamesWidth = 0;
 let previousFrame = 0;
 let signature = '';
 let latest = false;
@@ -28,30 +29,31 @@ viewport.addEventListener('focus', () => setPaused(true));
 setPaused(paused);
 function copyGames() {
   track.querySelectorAll('.copy').forEach(node => node.remove());
-  if (!latest) return;
-  const width = gamesElement.getBoundingClientRect().width;
-  if (!width) return;
-  const count = Math.ceil(viewport.clientWidth / width) + 1;
+  gamesWidth = latest ? gamesElement.getBoundingClientRect().width : 0;
+  if (!gamesWidth) return;
+  offset %= gamesWidth;
+  const count = Math.ceil(viewport.clientWidth / gamesWidth) + 1;
   for (let i = 0; i < count; i++) {
     const copy = gamesElement.cloneNode(true);
     copy.removeAttribute('id'); copy.classList.add('copy'); copy.setAttribute('aria-hidden', 'true');
     track.append(copy);
   }
 }
-new ResizeObserver(copyGames).observe(viewport);
+const resizeObserver = new ResizeObserver(copyGames);
+resizeObserver.observe(viewport);
+resizeObserver.observe(gamesElement);
 function render(html, hasGames) {
   if (html === signature) return;
   signature = html; latest = hasGames;
-  gamesElement.innerHTML = html; offset = 0; track.style.transform = '';
+  gamesElement.innerHTML = html; offset = 0; track.style.removeProperty('--ticker-offset');
   copyGames();
 }
 function animate(timestamp) {
   const elapsed = previousFrame ? Math.min(timestamp - previousFrame, 100) / 1000 : 0;
   previousFrame = timestamp;
-  const width = gamesElement.getBoundingClientRect().width;
-  if (!paused && !hovering && latest && width > 0) {
-    offset = (offset + speed * elapsed) % width;
-    track.style.transform = `translateX(${-offset}px)`;
+  if (!paused && !hovering && latest && gamesWidth > 0) {
+    offset = (offset + speed * elapsed) % gamesWidth;
+    track.style.setProperty('--ticker-offset', `${-offset}px`);
   }
   requestAnimationFrame(animate);
 }

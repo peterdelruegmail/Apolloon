@@ -340,9 +340,10 @@ def main():
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "rapport.txt").write_text(report, encoding="utf-8")
+    report_css = Path(__file__).with_name("calendar-report.css").read_text(encoding="utf-8")
     (output / "rapport.html").write_text(
         '<!doctype html><html lang="nl"><meta charset="utf-8"><title>Apolloon wedstrijdcontrole</title>'
-        '<body><pre style="white-space:pre-wrap;font:15px/1.5 sans-serif">'
+        '<style>' + report_css + '</style><body><pre class="calendar-report">'
         + html.escape(report) + "</pre></body></html>", encoding="utf-8")
     print(f"Rapport gemaakt: {len(verified)} Clubee, {len(twizzit)} Twizzit; {len(errors)} bronfouten.")
     if args.send_email:

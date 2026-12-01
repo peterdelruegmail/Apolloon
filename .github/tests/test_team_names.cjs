@@ -28,9 +28,18 @@ vm.runInContext(renderTable, vm.createContext({
 const rankContext = vm.createContext({displayTeamName: context.displayTeamName, escapeHtml: String});
 vm.runInContext(renderTable, rankContext);
 assert(rankContext.renderTable([{team: "Apolloon (M)"}]).includes("<span>Apolloon</span>"));
-const sheetContext = vm.createContext({document, location: {search: ""}, URLSearchParams});
+let download, exportedBlob;
+document.createElement = () => ({click() { download = this; }});
+node("#report-styles").sheet = {cssRules: [
+ {cssText: ".score { font-size: 32px; }"},
+ {cssText: "@media print { .tools { display: none; } }"}
+]};
+const sheetContext = vm.createContext({document, location: {search: ""}, URLSearchParams, Blob,
+ URL: {createObjectURL(blob) { exportedBlob = blob; return "blob:report"; }, revokeObjectURL() {}},
+ setTimeout(callback) { callback(); }
+});
 vm.runInContext(helper + fs.readFileSync(path.join(root, "wedstrijdblad.js"), "utf8"), sheetContext);
-const fixture = {verified: true, teams: ["Apolloon (M)", "Gent (M)"], score: [1, 0],
+const fixture = {matchId: "123", verified: true, teams: ["Apolloon (M)", "Gent (M)"], score: [1, 0],
  halftime: [1, 0], referees: [], officials: [], staff: [[], []],
  players: [[["1", "Jan (keeper)", "", 1, 0, 0, 0, 0, 0, 0]], []],
  events: [{period: 1, kind: "Timeout", team: "Apolloon (M)", minute: 1, second: 0, score: [1, 0]}]};
@@ -42,12 +51,27 @@ function checkSheet(html) {
  assert(html.includes("<td>Apolloon</td>"), "Timeout remains assigned to the correct team");
 }
 checkSheet(node("#report").innerHTML);
-const template = vm.runInContext("exportTemplate", sheetContext);
-const exported = template.replace("__TEAM_NAME__", () => context.displayTeamName.toString())
- .replace("__DATA__", () => JSON.stringify(fixture));
+sheetContext.fixture = fixture;
+vm.runInContext("current = fixture", sheetContext);
+node("#save").onclick();
+assert.equal(download.download, "Clubee-wedstrijdblad-123.html");
+assert.equal(download.href, "blob:report");
+async function checkExport() {
+const exported = await exportedBlob.text();
+checkSheet(exported);
+assert(exported.includes(".score { font-size: 32px; }"), "Offline export includes the current stylesheet");
+assert(exported.includes("@media print"), "Offline export keeps print formatting");
+assert(!/<link\b|<script\b[^>]*\bsrc=/.test(exported), "Export works without external assets");
 const exportCode = /<script>([\s\S]*?)<\/script>/.exec(exported)[1];
-vm.runInContext(exportCode, vm.createContext({document}));
-checkSheet(node("#report").innerHTML);
+let printed = false;
+vm.runInContext(exportCode, vm.createContext({document, window: {print() { printed = true; }}}));
+node("print").onclick();
+assert(printed, "Offline export can still be printed");
+node("#report-styles").sheet = null;
+download = null;
+node("#save").onclick();
+assert.equal(download, null, "Missing stylesheet does not produce an unstyled download");
+assert(node("#status").textContent.includes("opmaak"), "Missing stylesheet explains how to retry");
 assert.equal(fixture.teams[0], "Apolloon (M)", "Raw names used for matching remain unchanged");
 for (const file of ["score.html", "ranking/standings.html", "wedstrijdblad.html"]) {
  const html = fs.readFileSync(path.join(root, file), "utf8");
@@ -57,3 +81,5 @@ for (const file of ["score.html", "ranking/standings.html", "wedstrijdblad.html"
  }
 }
 console.log("All team-name display checks passed, including standalone export.");
+}
+checkExport().catch(error => { console.error(error); process.exitCode = 1; });

@@ -22,7 +22,8 @@ function logoUrl(string $url): ?string {
     $parts = parse_url($url);
     if (!$parts || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass'])) return null;
     $host = $parts['host'] ?? '';
-    if (!in_array($host, ['www.clubee.com', 'clubee.com', 'clubee-websites-prod.s3.eu-central-1.amazonaws.com'], true)) return null;
+    if (!in_array($host, ['www.clubee.com', 'clubee.com', 'clubee-websites-prod.s3.eu-central-1.amazonaws.com',
+        'd28kyj1r8oju1l.cloudfront.net'], true)) return null;
     return $url;
 }
 function cardLogo(string $card, string $side): ?string {
@@ -61,7 +62,8 @@ function competitionGames(string $source): array {
         if ($fallback = $serveCached('Clubee leverde geen herkenbare wedstrijden; de laatste succesvolle wedstrijdlijst wordt getoond.')) return $fallback;
         throw new RuntimeException('Geen herkenbare wedstrijden gevonden. Mogelijk heeft Clubee de HTML-structuur gewijzigd.', 502);
     }
-    usort($games, fn(array $a, array $b): int => strcmp($a['date'], $b['date']) ?: strcmp($a['time'] ?? '', $b['time'] ?? ''));
+    usort($games, fn(array $a, array $b): int => strcmp($a['date'], $b['date'])
+        ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
     $result = ['games' => $games, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'source' => $source];
     if ((is_dir($cacheDir) || @mkdir($cacheDir, 0700, true)) && is_writable($cacheDir)) {
         @file_put_contents($cacheFile, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX);

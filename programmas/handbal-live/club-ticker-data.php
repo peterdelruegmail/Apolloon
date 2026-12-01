@@ -137,6 +137,19 @@ function tickerCalendar(): array {
     } finally { flock($lock, LOCK_UN); fclose($lock); }
 }
 
+/** An incomplete live update must not erase a previously known result. */
+function tickerUpdateGame(array &$game, ?array $match): bool {
+    if ($match === null || (string)($match['id'] ?? '') !== $game['id']
+        || !is_array($match['team1'] ?? null) || !is_array($match['team2'] ?? null)) return false;
+    $score = scoreValue($match);
+    $cancelled = !empty($match['cancelled']);
+    if (!$cancelled && $score === null && (($game['score'] ?? null) !== null
+        || ($match['score1'] ?? null) !== null || ($match['score2'] ?? null) !== null)) return false;
+    $game['score'] = $score;
+    $game['cancelled'] = $cancelled;
+    return true;
+}
+
 function tickerResult(?string $start = null, ?string $end = null): array {
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels'));
     // Start on the most recent Wednesday, including today when it is Wednesday.
@@ -159,12 +172,9 @@ function tickerResult(?string $start = null, ?string $end = null): array {
     $failures = 0;
     foreach (tickerFetchPages($urls, true) as $index => $body) {
         $match = $body === null ? null : json_decode($body, true);
-        if (!is_array($match) || (string)($match['id'] ?? '') !== $games[$index]['id']) {
+        if (!tickerUpdateGame($games[$index], is_array($match) ? $match : null)) {
             $failures++;
             $games[$index]['notUpdated'] = true;
-        } else {
-            $games[$index]['score'] = scoreValue($match);
-            $games[$index]['cancelled'] = !empty($match['cancelled']);
         }
     }
     $warning = $calendar['warning'] ?? '';
