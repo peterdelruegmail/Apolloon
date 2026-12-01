@@ -1,30 +1,30 @@
 /* Kleuren voor index.html en score.html.
    Pas deze waarden aan om beide pagina's een ander uiterlijk te geven. */
 :root {
-  --APOLLOON_COLOR: #6C3175;
-  /*--APOLLOON_COLOR: #642364;*/
-  --APOLLOON_VERY_LIGHT: #f7f4f7;
-  --APOLLOON_LIGHT: #d0bdd0;
-  --APOLLOON_50: #a27ba2;
-  --APOLLOON_FONT: Arial, Helvetica, sans-serif;
+  --TEAM_COLOR: #6C3175;
+  /*--TEAM_COLOR: #642364;*/
+  --TEAM_VERY_LIGHT: #f7f4f7;
+  --TEAM_LIGHT: #d0bdd0;
+  --TEAM_50: #a27ba2;
+  --TEAM_FONT: Arial, Helvetica, sans-serif;
 }
 
 /* Kleuren voor index.html en score.html.
    Pas deze waarden aan om beide pagina's een ander uiterlijk te geven. */
 :root {
   color-scheme: light;
-  --page-background: var(--APOLLOON_VERY_LIGHT);
+  --page-background: var(--TEAM_VERY_LIGHT);
   --text-color: #000000;
   --surface-background: #ffffff;
-  --border-color: var(--APOLLOON_LIGHT);
+  --border-color: var(--TEAM_LIGHT);
   --field-background: #ffffff;
-  --field-border: var(--APOLLOON_50);
+  --field-border: var(--TEAM_50);
   --secondary-text: #444444;
-  --link-color: var(--APOLLOON_COLOR);
-  --button-background: var(--APOLLOON_LIGHT);
+  --link-color: var(--TEAM_COLOR);
+  --button-background: var(--TEAM_LIGHT);
   --button-text: #000000;
-  --primary-background: var(--APOLLOON_COLOR);
+  --primary-background: var(--TEAM_COLOR);
   --primary-text: #ffffff;
-  --focus-color: var(--APOLLOON_COLOR);
+  --focus-color: var(--TEAM_COLOR);
   --logo-background: #ffffff;
 }
