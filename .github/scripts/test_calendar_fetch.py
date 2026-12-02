@@ -105,9 +105,25 @@ class CollectionTests(unittest.TestCase):
             report = Path(output, "rapport.txt").read_text(encoding="utf-8")
             self.assertIn("Clubee: 1 wedstrijden", report)
             self.assertIn("Geen verschillen gevonden", report)
+            self.assertIn("Versie wedstrijdcontrole: " + check.VERSION, report)
+            self.assertIn("Versie wedstrijdcontrole: " + check.VERSION,
+                          Path(output, "rapport.html").read_text(encoding="utf-8"))
             self.assertIn('class="calendar-report"', Path(output, "rapport.html").read_text(encoding="utf-8"))
         details.assert_called_once_with(original)
         mail.assert_not_called()
+
+    def test_incomplete_email_report_contains_version(self):
+        with tempfile.TemporaryDirectory() as output, \
+                patch.object(check, "arguments", return_value=check.arguments(["--send-email", "--output", output])), \
+                patch.object(check, "fetch", side_effect=ConnectionError("offline")), \
+                patch.object(check, "send_report") as mail:
+            self.assertEqual(check.main(), 1)
+            report = Path(output, "rapport.txt").read_text(encoding="utf-8")
+            self.assertIn("ONVOLLEDIGE CONTROLE", report)
+            self.assertIn("Versie wedstrijdcontrole: " + check.VERSION, report)
+            self.assertIn("Versie wedstrijdcontrole: " + check.VERSION,
+                          Path(output, "rapport.html").read_text(encoding="utf-8"))
+            mail.assert_called_once_with(report, check.arguments([]).recipient)
 
     def test_source_failures_still_produce_an_incomplete_report_without_mail(self):
         with tempfile.TemporaryDirectory() as output, \

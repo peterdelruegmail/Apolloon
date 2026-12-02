@@ -8,6 +8,21 @@ GitHub kan geplande uitvoeringen later starten bij drukte.
 Afzender en ontvanger zijn instelbaar met MAIL_FROM en MAIL_TO.
 De controle verandert niets in Clubee of Twizzit.
 
+## Versie herkennen
+
+De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
+De eerste genummerde versie is **1.0.0**. Het onderwerp van iedere e-mail eindigt
+op `- v1.0.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
+Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
+uitgevoerde code terug te vinden is.
+
+`VERSION` bovenaan `.github/scripts/check_match_calendar.py` is de centrale
+versie-instelling. Verhoog die bij iedere wijziging aan de werking of rapportage:
+bijvoorbeeld `1.0.1` voor een foutcorrectie en `1.1.0` voor nieuwe functionaliteit.
+Werk deze uitleg dan ook bij. Met de optie `--version` kun je de versie opvragen
+zonder kalenders op te halen of mail te versturen.
+
 ## E-mail instellen
 
 Stel bij GitHub > Settings > Secrets and variables > Actions > Variables de

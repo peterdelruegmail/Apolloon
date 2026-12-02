@@ -17,6 +17,7 @@ import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
+VERSION = "1.0.0"
 ROOT = "https://www.clubee.com/handballbelgium"
 ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
         "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
@@ -29,7 +30,7 @@ MAX_RESPONSE_BYTES = 12_000_000
 
 
 def fetch(url, api=False):
-    headers = {"User-Agent": "Apolloon-calendar-check/1.0",
+    headers = {"User-Agent": "Apolloon-calendar-check/" + VERSION,
                "Accept": "application/json" if api else "*/*"}
     if api:
         headers["X-Website"] = "handballbelgium"
@@ -302,11 +303,15 @@ def compare(clubee, twizzit):
 def render(clubee, twizzit, errors, today):
     rows, extras, matched = compare(clubee, twizzit)
     lines = ["Apolloon: wekelijkse wedstrijdcontrole",
+             "Versie wedstrijdcontrole: " + VERSION,
              "Gecontroleerd: " + today.isoformat(),
              "Bereik: komende wedstrijden in het huidige openbare Clubee-seizoen.",
              "ONVOLLEDIGE CONTROLE" if errors else "Bronnen opgehaald.",
              f"Clubee: {len(clubee)} wedstrijden; Twizzit: {len(twizzit)} activiteiten; gekoppeld: {matched}.",
              "Afwijkingen en ontbrekende wedstrijden zijn controlesuggesties; er is niets aangepast.", ""]
+    revision = os.environ.get("GITHUB_SHA", "")
+    if re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", revision):
+        lines.insert(2, "Broncodecommit: " + revision)
     if errors:
         lines += ["Problemen bij ophalen (geen volledige vergelijking):"] + errors + [""]
     if not rows and not extras and not errors:
@@ -340,7 +345,7 @@ def send_report(report, recipient):
     username = os.environ.get("SMTP_USERNAME") or sender
     message["From"] = sender
     message["To"] = recipient
-    message["Subject"] = "Apolloon - wekelijkse controle Clubee / Twizzit"
+    message["Subject"] = "Apolloon - wekelijkse controle Clubee / Twizzit - v" + VERSION
     message.set_content(report)
     with smtplib.SMTP(os.environ.get("SMTP_HOST") or "smtp.gmail.com", int(os.environ.get("SMTP_PORT") or "587"), timeout=30) as smtp:
         smtp.starttls(context=ssl.create_default_context())
@@ -350,6 +355,7 @@ def send_report(report, recipient):
 
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version="Wedstrijdcontrole " + VERSION)
     parser.add_argument("--send-email", action="store_true")
     parser.add_argument("--recipient", default=os.environ.get("MAIL_TO") or DEFAULT_MAIL_TO)
     parser.add_argument("--output", default="wedstrijdcontrole")
@@ -406,7 +412,7 @@ def main():
         '<!doctype html><html lang="nl"><meta charset="utf-8"><title>Apolloon wedstrijdcontrole</title>'
         '<style>' + report_css + '</style><body><pre class="calendar-report">'
         + html.escape(report) + "</pre></body></html>", encoding="utf-8")
-    print(f"Rapport gemaakt: {len(verified)} Clubee, {len(twizzit)} Twizzit; {len(errors)} bronfouten.")
+    print(f"Rapport gemaakt (wedstrijdcontrole v{VERSION}): {len(verified)} Clubee, {len(twizzit)} Twizzit; {len(errors)} bronfouten.")
     if args.send_email:
         send_report(report, args.recipient)
         print("Rapport aangeboden aan de mailserver voor " + args.recipient)

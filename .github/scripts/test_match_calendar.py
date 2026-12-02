@@ -1,5 +1,7 @@
 import datetime as dt
 import importlib.util
+import io
+import sys
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -93,6 +95,34 @@ class CalendarTests(unittest.TestCase):
         self.assertIn("ONVOLLEDIGE CONTROLE", report)
         self.assertNotIn("Geen verschillen gevonden", report)
 
+    def test_version_in_successful_and_incomplete_reports(self):
+        for errors in ([], ["Clubee niet bereikbaar"]):
+            with self.subTest(errors=errors), patch.object(check, "VERSION", "9.8.7"):
+                report = check.render([], [], errors, dt.date(2026, 12, 2))
+                self.assertIn("Versie wedstrijdcontrole: 9.8.7", report)
+
+    def test_github_revision_identifies_report_source(self):
+        revision = "abc12345" * 5
+        for value in (revision, "", "invalid"):
+            with self.subTest(value=value), patch.dict(check.os.environ, {"GITHUB_SHA": value}):
+                report = check.render([], [], [], dt.date(2026, 12, 2))
+                self.assertEqual("Broncodecommit:" in report, value == revision)
+                if value == revision:
+                    self.assertIn(revision, report)
+        with patch.dict(check.os.environ, {}, clear=True):
+            self.assertNotIn("Broncodecommit:", check.render([], [], [], dt.date(2026, 12, 2)))
+
+    def test_version_option_exits_without_network_or_email(self):
+        with patch.object(check, "fetch") as fetch, patch.object(check, "send_report") as mail, \
+                patch.object(sys, "argv", ["calendar", "--version"]), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            with self.assertRaises(SystemExit) as result:
+                check.main()
+            self.assertEqual(result.exception.code, 0)
+            self.assertEqual(output.getvalue().strip(), "Wedstrijdcontrole " + check.VERSION)
+        fetch.assert_not_called()
+        mail.assert_not_called()
+
     def test_gmail_delivery_uses_tls_and_requested_recipient(self):
         with patch.dict(check.os.environ, {"SMTP_PASSWORD": "app password"}, clear=True):
             with patch.object(check.smtplib, "SMTP") as smtp:
@@ -103,6 +133,7 @@ class CalendarTests(unittest.TestCase):
                 session.login.assert_called_once_with("peter.delrue@gmail.com", "apppassword")
                 message = session.send_message.call_args.args[0]
                 self.assertEqual(message["To"], "peter.delrue@gmail.com")
+                self.assertEqual(message["Subject"], "Apolloon - wekelijkse controle Clubee / Twizzit - v" + check.VERSION)
                 self.assertIn("rapport", message.get_content())
 
     def test_mail_to_environment_and_command_line_override(self):

@@ -9,6 +9,14 @@ Deze instructies gelden voor de hele repository. De gebruiker geeft hiermee toes
 3. Commit de afgeronde wijziging met een duidelijke commitboodschap en push de taakbranch naar `peterdelruegmail/Apolloon`. Gebruik normale pushes. Los conflicten zorgvuldig op en behoud werk van anderen.
 4. Geef de gebruiker de branchnaam, commit, GitHub-link en een korte beschrijving van de controles en eventuele beperkingen. Voeg de branch pas samen met `main` wanneer de gebruiker daarom vraagt.
 
+## Versie van de wedstrijdcontrole
+
+Bij wijzigingen aan de werking, vergelijking, rapportage of e-mail van de
+wedstrijdcontrole verhoog je `VERSION` in `.github/scripts/check_match_calendar.py`
+en werk je de versie-uitleg in `.github/WEDSTRIJDCONTROLE.md` bij. Gebruik een
+opvolgend patchnummer voor foutcorrecties en een opvolgend minornummer voor nieuwe
+functionaliteit. De versie van de wedstrijdcontrole staat los van de slideshow.
+
 ## Windows-programma's en releases
 
 Wanneer een wijziging een Windows-programma zoals `programmas/slideshow-livescores` raakt:
