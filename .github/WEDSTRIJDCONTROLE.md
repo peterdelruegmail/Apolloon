@@ -49,8 +49,11 @@ Een onvolledige broncontrole krijgt een duidelijke foutmelding en een mislukte
 workflowstatus; het gedeeltelijke rapport wordt wel per e-mail aangeboden als SMTP werkt.
 
 De vergelijking gebruikt ploeg, thuis/uit, genormaliseerde tegenstander en datum.
-Een unieke wedstrijd met een andere datum wordt als mogelijke verplaatsing gemeld.
-Bij meerdere kandidaten wordt geen keuze gegokt. Twizzit-activiteiten zonder
+Unieke overeenkomsten op dezelfde datum krijgen eerst voorrang. Daarna wordt
+een wedstrijd met een andere datum alleen gekoppeld als die in beide bronnen
+nog uniek is; het rapport vermeldt dan een mogelijke verplaatsing.
+Bij meerdere kandidaten wordt geen keuze gegokt, ook niet als meerdere
+Clubee-wedstrijden dezelfde Twizzit-activiteit opeisen. Twizzit-activiteiten zonder
 koppeling kunnen ook tornooien, oefenwedstrijden of samengestelde activiteiten zijn.
 De twee U12-ploegen kunnen bij gelijknamige tegenstanders handmatige controle vragen.
 
@@ -65,11 +68,28 @@ de openbare kalenderlink, clubnamen of ploegnamen kunnen aanpassing vereisen.
 Een seizoen zonder herkenbare Apolloon-wedstrijden wordt als fout gemeld.
 Er worden geen Twizzit-beschrijvingen met interne opmerkingen in het rapport overgenomen.
 
+## Ophalen en snelheid
+
+Twizzit en het Clubee-menu worden tegelijk opgehaald. Zodra een competitiepagina
+binnen is, kunnen de bijbehorende wedstrijddetails starten, ook als andere
+competitiepagina's nog onderweg zijn. Er lopen maximaal vijf verzoeken tegelijk
+en ieder uniek wedstrijdnummer wordt eenmaal gecontroleerd. Ook oude wedstrijden
+blijven detailcontrole krijgen, zodat een verplaatsing naar de toekomst wordt gevonden.
+
+Voor het vergelijken worden indexen per ploeg, tegenstander, thuis/uit en datum
+opgebouwd; de volledige Twizzit-lijst wordt niet voor iedere wedstrijd opnieuw doorzocht.
+Tijdelijke netwerkfouten krijgen maximaal drie pogingen. Permanente HTTP-fouten,
+ongeldige UTF-8 en antwoorden groter dan 12 MB worden direct als bronfout gemeld.
+Een te groot antwoord wordt nooit afgekapt als volledige kalender gebruikt.
+
+Bij een push naar een `codex/`-taakbranch die de kalendercode, kalendertests,
+rapportopmaak of workflow wijzigt, lopen dezelfde controles zonder e-mail.
+
 ## Lokaal controleren
 
 Python 3.11 of nieuwer, zonder extra bibliotheken op Linux:
 
-    python3 .github/scripts/test_match_calendar.py
+    python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
     python3 .github/scripts/check_match_calendar.py --output /tmp/wedstrijdcontrole
 
 Op Windows kan het Python-pakket tzdata nodig zijn voor Europe/Brussels.

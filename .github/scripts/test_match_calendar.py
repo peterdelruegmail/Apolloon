@@ -36,6 +36,12 @@ class CalendarTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.parse_ical("An error occurred.")
 
+    def test_title_without_opponent_remains_unmapped(self):
+        body = self.event().replace("SUMMARY:Schoten - D1", "SUMMARY:H1")
+        event = check.parse_ical(body)[0]
+        self.assertEqual(event["title"], "H1")
+        self.assertIsNone(event["team"])
+
     def test_changed_time_is_reported(self):
         other = check.parse_ical(self.event())[0]
         rows, extras, count = check.compare([self.game()], [other])

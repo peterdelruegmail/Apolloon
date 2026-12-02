@@ -3,6 +3,7 @@ import argparse
 import concurrent.futures
 import datetime as dt
 import html
+import http.client
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import smtplib
 import ssl
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
@@ -23,6 +25,7 @@ ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
 TZ = ZoneInfo("Europe/Brussels")
 DEFAULT_MAIL_FROM = "peter.delrue@gmail.com"
 DEFAULT_MAIL_TO = "peter.delrue@gmail.com"
+MAX_RESPONSE_BYTES = 12_000_000
 
 
 def fetch(url, api=False):
@@ -33,11 +36,17 @@ def fetch(url, api=False):
     for attempt in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as response:
-                return response.read(12_000_001).decode("utf-8")
-        except Exception:
+                body = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise ValueError("Bronantwoord is te groot; de controle gebruikt geen afgekapt bestand.")
+            return body.decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {408, 429, 500, 502, 503, 504} or attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead):
             if attempt == 2:
                 raise
-            time.sleep(attempt + 1)
+        time.sleep(attempt + 1)
 
 
 def text(value):
@@ -99,7 +108,7 @@ def parse_ical(body):
                    "date": stamp.date().isoformat(), "time": stamp.strftime("%H:%M"),
                    "location": fields.get("LOCATION", ""), "team": None,
                    "opponent": "", "home": None}
-        for side, part in enumerate(parts):
+        for side, part in enumerate(parts if len(parts) == 2 else []):
             code = normalize(part).upper().replace(" ", "_")
             match = re.fullmatch(r"(H[123]|D1|J18|J16|JM16|J14|JM14|M14|U12(?:_P[WB])?)", code)
             if match:
@@ -202,29 +211,76 @@ def hydrate(game):
 
 
 def compare(clubee, twizzit):
-    rows, used, matched = [], set(), 0
-    for game in clubee:
-        same = [t for t in twizzit if t["id"] not in used and game["team"]
-                and t["team"] == game["team"] and t["opponent"] == game["opponent"]
-                and t["home"] == game["home"]]
-        # A short Twizzit name may omit the reserve-team number. Flag the
-        # ambiguity instead of declaring the whole fixture missing.
-        shortened = []
-        if not same and game["team"]:
-            base = lambda name: re.sub(r"\s+(?:[a-z]|[2-9])$", "", name)
-            shortened = [t for t in twizzit if t["id"] not in used
-                         and t["team"] == game["team"] and t["home"] == game["home"]
-                         and t["date"] == game["date"]
-                         and base(t["opponent"]) == base(game["opponent"])]
-            same = shortened
-        on_date = [t for t in same if t["date"] == game["date"]]
-        candidates = on_date if on_date else same
-        if len(candidates) != 1:
+    pairs, used = {}, set()
+
+    def strict_key(game):
+        return (game["team"], game["home"], game["opponent"]) if game["team"] else None
+
+    def dated_key(game):
+        key = strict_key(game)
+        return key + (game["date"],) if key else None
+
+    def shortened_key(game):
+        if not game["team"]:
+            return None
+        base = re.sub(r"\s+(?:[a-z]|[2-9])$", "", game["opponent"])
+        return game["team"], game["home"], base, game["date"]
+
+    def index(items, key, excluded):
+        groups = {}
+        for position, item in enumerate(items):
+            if position in excluded:
+                continue
+            value = key(item)
+            if value is not None:
+                groups.setdefault(value, []).append(position)
+        return groups
+
+    def match_unique(left, right, shortened=False):
+        for key, positions in left.items():
+            others = right.get(key, [])
+            if len(positions) == len(others) == 1:
+                pairs[positions[0]] = others[0], shortened
+                used.add(others[0])
+
+    # Reserve every unambiguous exact-date pair before considering moved games.
+    # Otherwise an earlier fixture can consume a later fixture's exact match.
+    match_unique(index(clubee, dated_key, pairs), index(twizzit, dated_key, used))
+    remaining_clubee = index(clubee, strict_key, pairs)
+    remaining_twizzit = index(twizzit, strict_key, used)
+    match_unique(remaining_clubee, remaining_twizzit)
+
+    # A moved match must be unique from both sources, not merely the next
+    # unused Twizzit candidate. Apply the same rule to shortened reserve names.
+    remaining_clubee = index(clubee, strict_key, pairs)
+    remaining_twizzit = index(twizzit, strict_key, used)
+    shortened_clubee = {}
+    for positions in remaining_clubee.values():
+        for position in positions:
+            game = clubee[position]
+            if not remaining_twizzit.get(strict_key(game)):
+                shortened_clubee.setdefault(shortened_key(game), []).append(position)
+    shortened_twizzit = index(twizzit, shortened_key, used)
+    for key, positions in shortened_clubee.items():
+        others = shortened_twizzit.get(key, [])
+        if len(positions) == len(others) == 1:
+            # Do not take a candidate still contested by exact-name fixtures.
+            if not remaining_clubee.get(strict_key(twizzit[others[0]])):
+                pairs[positions[0]] = others[0], True
+                used.add(others[0])
+
+    remaining_twizzit = index(twizzit, strict_key, used)
+    shortened_twizzit = index(twizzit, shortened_key, used)
+    rows = []
+    for position, game in enumerate(clubee):
+        if position not in pairs:
+            candidates = remaining_twizzit.get(strict_key(game), [])
+            if not candidates:
+                candidates = shortened_twizzit.get(shortened_key(game), [])
             rows.append(("Mogelijke koppeling onduidelijk" if candidates else "Niet gevonden in Twizzit", game, None))
             continue
-        other = candidates[0]
-        used.add(other["id"])
-        matched += 1
+        other_position, shortened = pairs[position]
+        other = twizzit[other_position]
         changes = ["Ploegnummer controleren"] if shortened else []
         if game.get("cancelled"):
             changes.append("Afgelast in Clubee")
@@ -239,8 +295,8 @@ def compare(clubee, twizzit):
                 changes.append("Locatie controleren")
         if changes:
             rows.append((", ".join(changes), game, other))
-    extras = [t for t in twizzit if t["id"] not in used]
-    return rows, extras, matched
+    extras = [t for position, t in enumerate(twizzit) if position not in used]
+    return rows, extras, len(pairs)
 
 
 def render(clubee, twizzit, errors, today):
@@ -304,39 +360,44 @@ def main():
     args = arguments()
     today = dt.datetime.now(TZ).date()
     errors, games, twizzit = [], {}, []
-    try:
-        twizzit = parse_ical(fetch(ICAL))
-    except Exception as exc:
-        errors.append("Twizzit: " + type(exc).__name__ + ": " + str(exc))
-    try:
-        sources = competitions(fetch(ROOT))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+    verified = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        # Share the worker limit across all sources. Detail requests can start
+        # while the last competition pages are still downloading.
+        twizzit_request = pool.submit(fetch, ICAL)
+        menu_request = pool.submit(fetch, ROOT)
+        details = {}
+        try:
+            sources = competitions(menu_request.result())
             pending = {pool.submit(fetch, url): name for url, name in sources.items()}
             for future in concurrent.futures.as_completed(pending):
                 name = pending[future]
                 try:
                     for game in fixtures(future.result(), name):
-                        games[game["id"]] = game
+                        if game["id"] not in games:
+                            games[game["id"]] = game
+                            details[pool.submit(hydrate, game)] = game
                 except Exception as exc:
                     errors.append("Clubee " + name + ": " + str(exc))
-    except Exception as exc:
-        errors.append("Clubee-competities: " + str(exc))
-    verified = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        except Exception as exc:
+            errors.append("Clubee-competities: " + str(exc))
         # Include old fixtures so rescheduled games cannot disappear from the scan.
-        pending = {pool.submit(hydrate, game): game for game in games.values()}
-        for future in concurrent.futures.as_completed(pending):
+        for future in concurrent.futures.as_completed(details):
             try:
                 game = future.result()
                 if game["date"] >= today.isoformat():
                     verified.append(game)
             except Exception as exc:
-                errors.append("Clubee-wedstrijd " + pending[future]["id"] + ": " + str(exc))
+                errors.append("Clubee-wedstrijd " + details[future]["id"] + ": " + str(exc))
+        try:
+            twizzit = parse_ical(twizzit_request.result())
+        except Exception as exc:
+            errors.append("Twizzit: " + type(exc).__name__ + ": " + str(exc))
     if not games:
         errors.append("Geen Apolloon-wedstrijden herkend in Clubee.")
     twizzit = [t for t in twizzit if t["date"] >= today.isoformat()]
     verified.sort(key=lambda g: (g["date"], g["time"], g["id"]))
-    report = render(verified, twizzit, errors, today)
+    report = render(verified, twizzit, sorted(errors), today)
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "rapport.txt").write_text(report, encoding="utf-8")

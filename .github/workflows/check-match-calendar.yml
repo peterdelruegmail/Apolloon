@@ -11,10 +11,9 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, codex/wekelijkse-wedstrijdcontrole]
+    branches: [main, 'codex/*']
     paths:
-      - '.github/scripts/check_match_calendar.py'
-      - '.github/scripts/test_match_calendar.py'
+      - '.github/scripts/*calendar*'
       - '.github/workflows/check-match-calendar.yml'
 
 permissions:
@@ -34,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test vergelijking
-        run: python3 .github/scripts/test_match_calendar.py
+        run: python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
       - name: Controleer wedstrijden
         env:
           SEND_EMAIL: ${{ github.event_name == 'schedule' || inputs.send_email }}

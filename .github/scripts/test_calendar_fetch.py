@@ -1,0 +1,125 @@
+"""Network failure handling and the calendar collection pipeline, without mail."""
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import MagicMock, patch
+import urllib.error
+
+spec = importlib.util.spec_from_file_location(
+    "calendar_fetch", Path(__file__).with_name("check_match_calendar.py"))
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+
+
+class FetchTests(unittest.TestCase):
+    def test_permanent_http_error_is_not_retried(self):
+        error = urllib.error.HTTPError("https://example.test", 404, "Missing", {}, None)
+        with patch.object(check.urllib.request, "urlopen", side_effect=error) as request, \
+                patch.object(check.time, "sleep") as sleep:
+            with self.assertRaises(urllib.error.HTTPError):
+                check.fetch("https://example.test")
+        self.assertEqual(request.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_transient_http_error_recovers_and_keeps_api_headers(self):
+        for code in (408, 429, 500, 502, 503, 504):
+            error = urllib.error.HTTPError("https://example.test", code, "Temporary", {}, None)
+            with self.subTest(code=code), \
+                    patch.object(check.urllib.request, "urlopen", side_effect=[error, io.BytesIO(b'{}')]) as request, \
+                    patch.object(check.time, "sleep") as sleep:
+                self.assertEqual(check.fetch("https://example.test", api=True), "{}")
+                self.assertEqual(request.call_count, 2)
+                sleep.assert_called_once_with(1)
+                headers = dict(request.call_args.args[0].header_items())
+                self.assertEqual(headers["X-website"], "handballbelgium")
+
+    def test_network_failure_stops_after_three_attempts(self):
+        for error in (TimeoutError("late"), urllib.error.URLError("offline")):
+            with self.subTest(error=error), \
+                    patch.object(check.urllib.request, "urlopen", side_effect=error) as request, \
+                    patch.object(check.time, "sleep") as sleep:
+                with self.assertRaises(type(error)):
+                    check.fetch("https://example.test")
+                self.assertEqual(request.call_count, 3)
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
+
+    def test_interrupted_response_read_is_retried(self):
+        interrupted = MagicMock()
+        interrupted.__enter__.return_value.read.side_effect = check.http.client.IncompleteRead(b'partial', 100)
+        with patch.object(check.urllib.request, "urlopen", side_effect=[interrupted, io.BytesIO(b'complete')]) as request, \
+                patch.object(check.time, "sleep") as sleep:
+            self.assertEqual(check.fetch("https://example.test"), "complete")
+        self.assertEqual(request.call_count, 2)
+        sleep.assert_called_once_with(1)
+
+    def test_oversized_response_is_never_used_or_retried(self):
+        with patch.object(check, "MAX_RESPONSE_BYTES", 8), \
+                patch.object(check.urllib.request, "urlopen", return_value=io.BytesIO(b'x' * 9)) as request, \
+                patch.object(check.time, "sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, "te groot"):
+                check.fetch("https://example.test")
+        self.assertEqual(request.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_invalid_encoding_is_not_retried(self):
+        with patch.object(check.urllib.request, "urlopen", return_value=io.BytesIO(b'\xff')) as request, \
+                patch.object(check.time, "sleep") as sleep:
+            with self.assertRaises(UnicodeDecodeError):
+                check.fetch("https://example.test")
+        self.assertEqual(request.call_count, 1)
+        sleep.assert_not_called()
+
+
+class CollectionTests(unittest.TestCase):
+    def fixture(self):
+        return dict(id="123", title="Schoten - Apolloon", date="1999-01-01",
+                    time="12:45", team="D1", opponent="schoten", home=False, location="Zaal")
+
+    def test_details_start_before_last_competition_and_duplicates_are_requested_once(self):
+        started = threading.Event()
+        original = self.fixture()
+        upcoming = dict(original, date=dt.datetime.now(check.TZ).date().isoformat())
+
+        def fetch(url):
+            if url == "slow" and not started.wait(3):
+                raise TimeoutError("Detail requests did not overlap competition downloads")
+            return url
+
+        def hydrate(game):
+            started.set()
+            return upcoming
+
+        with tempfile.TemporaryDirectory() as output, \
+                patch.object(check, "arguments", return_value=check.arguments(["--output", output])), \
+                patch.object(check, "fetch", side_effect=fetch), \
+                patch.object(check, "competitions", return_value={"fast": "A", "slow": "B"}), \
+                patch.object(check, "fixtures", return_value=[original]), \
+                patch.object(check, "hydrate", side_effect=hydrate) as details, \
+                patch.object(check, "parse_ical", return_value=[dict(upcoming, id="twizzit")]), \
+                patch.object(check, "send_report") as mail:
+            self.assertEqual(check.main(), 0)
+            report = Path(output, "rapport.txt").read_text(encoding="utf-8")
+            self.assertIn("Clubee: 1 wedstrijden", report)
+            self.assertIn("Geen verschillen gevonden", report)
+            self.assertIn('class="calendar-report"', Path(output, "rapport.html").read_text(encoding="utf-8"))
+        details.assert_called_once_with(original)
+        mail.assert_not_called()
+
+    def test_source_failures_still_produce_an_incomplete_report_without_mail(self):
+        with tempfile.TemporaryDirectory() as output, \
+                patch.object(check, "arguments", return_value=check.arguments(["--output", output])), \
+                patch.object(check, "fetch", side_effect=ConnectionError("offline")), \
+                patch.object(check, "send_report") as mail:
+            self.assertEqual(check.main(), 1)
+            report = Path(output, "rapport.txt").read_text(encoding="utf-8")
+            self.assertIn("ONVOLLEDIGE CONTROLE", report)
+            self.assertNotIn("Geen verschillen gevonden", report)
+            self.assertTrue(Path(output, "rapport.html").exists())
+        mail.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
