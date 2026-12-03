@@ -2,7 +2,9 @@ name: Wekelijkse wedstrijdcontrole
 
 on:
   schedule:
-    - cron: '0 9 * * 4'
+    - cron: '56 5 * * 4'
+      timezone: Europe/Brussels
+    - cron: '47 8 * * 4'
       timezone: Europe/Brussels
   workflow_dispatch:
     inputs:
@@ -18,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: wedstrijdcontrole-${{ github.ref }}
@@ -34,7 +37,13 @@ jobs:
           persist-credentials: false
       - name: Test vergelijking
         run: python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
+      - name: Controleer planning
+        id: planning
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/guard_match_calendar.py
       - name: Controleer wedstrijden
+        if: steps.planning.outputs.run == 'true'
         env:
           SEND_EMAIL: ${{ github.event_name == 'schedule' || inputs.send_email }}
           SMTP_HOST: smtp.gmail.com
@@ -49,7 +58,7 @@ jobs:
           fi
           python3 .github/scripts/check_match_calendar.py "${args[@]}"
       - name: Bewaar rapport
-        if: always()
+        if: always() && steps.planning.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wedstrijdcontrole
