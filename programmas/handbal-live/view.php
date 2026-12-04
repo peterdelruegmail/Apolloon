@@ -19,13 +19,16 @@ try {
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels'));
     [$from, $to] = viewPeriod($_GET, $today);
     $action = $_GET['action'] ?? '';
-    $requestedSource = $_GET['source'] ?? 'apolloon';
-    $source = $requestedSource === 'apolloon' ? 'apolloon' : competitionSource($requestedSource);
+    $requestedSource = $_GET['source'] ?? 'club';
+    $source = in_array($requestedSource, ['club', 'apolloon'], true) ? 'club' : competitionSource($requestedSource);
+    $club = $_GET['club'] ?? ($requestedSource === 'apolloon' ? 'HBC Apolloon Spurs' : clubPreference());
+    $clubs = clubDirectory();
+    if ($club !== '' && !in_array($club, $clubs, true)) throw new RuntimeException('Kies een club uit de lijst.', 400);
     $options = null;
     if ($action === 'init') {
         try {
             $menu = competitionMenu();
-            $found = $source === 'apolloon';
+            $found = $source === 'club';
             foreach ($menu as $item) {
                 if ($source === $item['source'] || str_starts_with($source, $item['source'] . '/')) $found = true;
             }
@@ -36,24 +39,29 @@ try {
             $options = viewOptions($menu, $source);
         } catch (RuntimeException $error) {
             $options = viewOptions([], $source);
-            if ($source !== 'apolloon') {
+            if ($source !== 'club') {
                 $options .= '<option selected value="' . viewEscape($source) . '">Competitie - rechtstreekse link</option>';
             }
         }
     }
     // Return the validated form first, so an upstream outage never disables the controls.
-    $apolloon = ($_GET['apolloon'] ?? '1') !== '0';
-    $state = ['source' => $source, 'from' => $from, 'to' => $to, 'apolloon' => $apolloon ? '1' : '0'];
+    $clubFirst = ($_GET['clubFirst'] ?? $_GET['apolloon'] ?? '1') !== '0';
+    $state = ['source' => $source, 'club' => $club, 'from' => $from, 'to' => $to, 'clubFirst' => $clubFirst ? '1' : '0'];
     $base = ['from' => viewDisplayDate($from), 'to' => viewDisplayDate($to), 'options' => $options,
+        'club' => $club, 'clubs' => $action === 'init' ? $clubs : null,
         'query' => http_build_query($state), 'period' => viewDisplayDate($from) . ' - ' . viewDisplayDate($to)];
+    if ($source === 'club' && $club === '') {
+        respond($base + ['html' => '', 'count' => 0, 'waitingForClub' => true,
+            'status' => 'Kies je club om de wedstrijden op te halen.']);
+    }
     try {
-        $allApolloon = $source === 'apolloon';
-        $data = $allApolloon ? tickerResult($from, $to) : competitionGames($source);
-        $games = viewSelectGames($data['games'], $from, $to, $apolloon);
+        $allClub = $source === 'club';
+        $data = $allClub ? tickerResult($from, $to, $club) : competitionGames($source);
+        $games = viewSelectGames($data['games'], $from, $to, $clubFirst, $club);
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
         $urls = [];
         // The club ticker has already refreshed today's scores.
-        foreach ($allApolloon ? [] : $games as $index => $game) {
+        foreach ($allClub ? [] : $games as $index => $game) {
             $id = basename($game['id']);
             if ($game['date'] === $now->format('Y-m-d') && (empty($game['time']) || str_pad($game['time'], 5, '0', STR_PAD_LEFT) <= $now->format('H:i'))
                 && preg_match('/^[1-9][0-9]{0,11}$/D', $id)) {

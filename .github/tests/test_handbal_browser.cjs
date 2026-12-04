@@ -4,18 +4,18 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../../programmas/handbal-live");
 async function run() {
- const ids = ["source", "start", "end", "apolloon-first", "status", "matches", "period",
+ const ids = ["source", "start", "end", "club-first", "club", "club-setting", "club-status", "club-first-label", "status", "matches", "period",
   "settings", "prev", "current", "next", "refresh"];
  const elements = Object.fromEntries(ids.map(id => [id, {
-  value: "", disabled: id === "source", checked: true, textContent: "", childElementCount: 0,
+  value: "", disabled: id === "source", checked: true, textContent: "", childElementCount: 0, options: [],
   replaceChildren() { this.innerHTML = ""; this.childElementCount = 0; },
   set innerHTML(html) { this.html = html; this.childElementCount = html.includes("<article") ? 1 : 0; },
   get innerHTML() { return this.html || ""; }
  }]));
  const buttons = ["prev", "current", "next", "refresh"].map(id => elements[id]);
- const fields = ["source", "start", "end", "apolloon-first"].map(id => elements[id]);
- const query = "source=https%3A%2F%2Fwww.clubee.com%2Fhandballbelgium%2Ftestv4&from=2026-11-23&to=2026-11-29&apolloon=1";
- let payload = {query, from: "23/11/2026", to: "29/11/2026", options: '<option value="test">Test</option>',
+ const fields = ["source", "start", "end", "club-first", "club"].map(id => elements[id]);
+ const query = "source=https%3A%2F%2Fwww.clubee.com%2Fhandballbelgium%2Ftestv4&from=2026-11-23&to=2026-11-29&clubFirst=1&club=Aalst";
+ let payload = {query, club: "Aalst", from: "23/11/2026", to: "29/11/2026", options: '<option value="test">Test</option>',
   period: "23/11/2026 - 29/11/2026", html: "<article>Match</article>", status: "One match"};
  let ok = true, requested, timer, address;
  const context = vm.createContext({
@@ -45,15 +45,16 @@ async function run() {
  assert.equal(elements.start.disabled, false, "Error restores controls");
  assert.equal(typeof timer, "function", "Errors schedule retry");
 
- elements.source.value = "apolloon";
- payload = {...payload, query: "source=apolloon&from=2026-11-23&to=2026-11-29&apolloon=1",
+ elements.source.value = "club";
+ payload = {...payload, query: "source=club&club=Aalst&from=2026-11-23&to=2026-11-29&clubFirst=1",
   from: "23/11/2026", html: "<article>Apolloon home and away</article>", error: undefined}; ok = true;
  await vm.runInContext('refresh("")', context);
- assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "apolloon", "Club selection sent to server");
- assert.equal(new URL(address, "http://localhost").searchParams.get("source"), "apolloon", "Club selection retained in shareable URL");
+ assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "club", "Club selection sent to server");
+ assert.equal(new URL(requested, "http://localhost").searchParams.get("club"), "Aalst", "Chosen club sent to server");
+ assert.equal(new URL(address, "http://localhost").searchParams.get("source"), "club", "Club selection retained in shareable URL");
  assert.equal(elements.matches.innerHTML, "<article>Apolloon home and away</article>");
  await vm.runInContext('refresh("next")', context);
- assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "apolloon", "Week navigation retains club selection");
+ assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "club", "Week navigation retains club selection");
 
  const listeners = {};
  let widthReads = 0, resize;

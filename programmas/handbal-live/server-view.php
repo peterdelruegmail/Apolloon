@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/team-names.php';
+require_once __DIR__ . '/clubs.php';
 
 /** All dynamic markup is escaped here before it is sent to the browser. */
 function viewEscape(?string $value): string {
@@ -23,8 +24,8 @@ function viewOptions(array $competitions, string $source): string {
     foreach ($competitions as $competition) {
         $groups[$competition['group'] ?: 'Competities'][] = $competition;
     }
-    $html = '<option value="apolloon"' . ($source === 'apolloon' ? ' selected' : '')
-        . '>Alle matchen van Apolloon</option>';
+    $html = '<option value="club"' . ($source === 'club' ? ' selected' : '')
+        . '>Alle matchen van onze club</option>';
     foreach ($groups as $group => $items) {
         $html .= '<optgroup label="' . viewEscape($group) . '">';
         foreach ($items as $item) {
@@ -104,10 +105,9 @@ function viewPeriod(array $query, DateTimeImmutable $today): array {
     }
     return [$from, $to];
 }
-function viewSelectGames(array $games, string $from, string $to, bool $apolloon): array {
+function viewSelectGames(array $games, string $from, string $to, bool $clubFirst, string $club = 'HBC Apolloon Spurs'): array {
     $games = array_values(array_filter($games, fn($game) => $game['date'] >= $from && $game['date'] <= $to));
-    $isApolloon = static fn($game): int => preg_match('/apolloon/i', $game['home'] . ' ' . $game['away']);
-    usort($games, fn($a, $b) => ($apolloon ? $isApolloon($b) - $isApolloon($a) : 0)
+    usort($games, fn($a, $b) => ($clubFirst && $club !== '' ? (int)clubHasGame($b, $club) - (int)clubHasGame($a, $club) : 0)
         ?: strcmp($a['date'], $b['date'])
         ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
     return $games;

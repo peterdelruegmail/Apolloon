@@ -54,7 +54,7 @@ check(count($menu) === 1 && array_values($menu)[0]['group'] === 'Men', 'Menu par
 
 $base = ['id' => '/handballbelgium/games/123', 'home' => 'Other', 'away' => 'Team', 'date' => '2026-11-24',
     'time' => '12:00', 'score' => '0 - 0', 'cancelled' => false];
-$games = [$base, array_replace($base, ['id' => '124', 'home' => 'Apolloon', 'date' => '2026-11-25']),
+$games = [$base, array_replace($base, ['id' => '124', 'home' => 'HBC Apolloon Spurs D1 M (Senior M)', 'date' => '2026-11-25']),
     array_replace($base, ['id' => '125', 'date' => '2026-11-30'])];
 check(array_column(viewSelectGames($games, '2026-11-24', '2026-11-25', true), 'id')
     === ['124', '/handballbelgium/games/123'], 'Inclusive filtering and Apolloon first');
@@ -81,20 +81,22 @@ $options = viewOptions([['source' => 'https://www.clubee.com/handballbelgium/tes
     'https://www.clubee.com/handballbelgium/testv4/leagues/1/seasons/2');
 check(str_contains($options, ' selected') && !str_contains($options, '<script>') && !str_contains($options, '<img>'),
     'Selected season and menu escaping');
-$clubOptions = viewOptions([], 'apolloon');
-check(str_contains($clubOptions, 'value="apolloon" selected'), 'Club option remains available without competition menu');
-check(substr_count(viewOptions(array_values($menu), 'apolloon'), ' selected') === 1, 'Only club option selected');
-check(str_contains(viewOptions([], 'https://www.clubee.com/handballbelgium/testv4'), 'value="apolloon">'),
+$clubOptions = viewOptions([], 'club');
+check(str_contains($clubOptions, 'value="club" selected'), 'Club option remains available without competition menu');
+check(substr_count(viewOptions(array_values($menu), 'club'), ' selected') === 1, 'Only club option selected');
+check(str_contains(viewOptions([], 'https://www.clubee.com/handballbelgium/testv4'), 'value="club">'),
     'Club option does not override competition selection');
 check(str_contains(viewMatches([array_replace($base, ['cancelled' => true, 'notUpdated' => true])]),
     'Afgelast (niet bijgewerkt)'), 'Club match cards preserve cancellation and failed score checks');
 $clubGames = []; $recognised = 0;
-foreach ([['id' => '201', 'team1' => ['name' => 'Apolloon U16'], 'team2' => ['name' => 'Other']],
-    ['id' => '202', 'team1' => ['name' => 'Other'], 'team2' => ['name' => 'Apolloon Dames']],
+foreach ([['id' => '201', 'team1' => ['name' => 'HBC Apolloon Spurs U16 VHV R'], 'team2' => ['name' => 'Other']],
+    ['id' => '202', 'team1' => ['name' => 'Other'], 'team2' => ['name' => 'Apolloon Spurs Cup W']],
     ['id' => '203', 'team1' => ['name' => 'Other'], 'team2' => ['name' => 'Another']]] as $match) {
     tickerCollectGames($match + ['start_date' => '2026-11-24 12:00:00'], $clubGames, $recognised);
 }
-check(array_column(viewSelectGames(array_values($clubGames), '2026-11-24', '2026-11-24', false), 'id')
+check(count($clubGames) === 3, 'Shared calendar retains matches for all clubs');
+$apolloonGames = array_values(array_filter($clubGames, fn($game) => clubHasGame($game, 'HBC Apolloon Spurs')));
+check(array_column(viewSelectGames($apolloonGames, '2026-11-24', '2026-11-24', false), 'id')
     === ['201', '202'], 'Club calendar includes home and away teams across divisions, excludes other clubs');
 
 $liveGame = ['id' => '201', 'score' => '12 - 10', 'cancelled' => false];

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/clubee.php';
+require_once __DIR__ . '/clubs.php';
 
 /** Read only the public competition menu, never URLs supplied by visitors. */
 function tickerSources(array $node, array &$sources, bool $inside = false): void {
@@ -23,9 +24,10 @@ function tickerCollectGames(array $node, array &$games, int &$recognised): void 
         $home = $node['team1']['full_name'] ?? $node['team1']['name'] ?? '';
         $away = $node['team2']['full_name'] ?? $node['team2']['name'] ?? '';
         if (!is_string($home) || !is_string($away) || $home === '' || $away === '') return;
-        if (!preg_match('/\bapolloon\b/iu', $home . ' ' . $away)) return;
         $id = (string)$node['id'];
         $games[$id] = ['id' => $id, 'home' => $home, 'away' => $away,
+            'homeClub' => ($node['team1']['country']['name'] ?? 'be') === 'be' ? clubName($home) : '',
+            'awayClub' => ($node['team2']['country']['name'] ?? 'be') === 'be' ? clubName($away) : '',
             'date' => $date, 'time' => !empty($node['time_unknown']) ? '' : substr($node['start_date'], 11, 5),
             'score' => scoreValue($node), 'cancelled' => !empty($node['cancelled'])];
         return;
@@ -89,11 +91,11 @@ function tickerReadCache(string $path): ?array {
 }
 
 function tickerCalendar(): array {
-    $directory = sys_get_temp_dir() . '/apolloon-club-ticker';
+    $directory = clubDataDirectory();
     if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
         throw new RuntimeException('De hosting kan de tickercache niet aanmaken.', 503);
     }
-    $path = $directory . '/calendar-v1.json';
+    $path = $directory . '/calendar-all-clubs-v2.json';
     $cache = tickerReadCache($path);
     if ($cache && time() - $cache['fetchedAt'] < 300) return $cache;
     $lock = @fopen($directory . '/calendar.lock', 'c');
@@ -128,6 +130,8 @@ function tickerCalendar(): array {
             if (@file_put_contents($path, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX) === false) {
                 throw new RuntimeException('De hosting kan de tickercache niet opslaan.', 503);
             }
+            $clubs = array_values(array_unique(array_filter(array_merge(array_column($games, 'homeClub'), array_column($games, 'awayClub')))));
+            @file_put_contents($directory . '/clubs-v1.json', json_encode($clubs, JSON_UNESCAPED_UNICODE), LOCK_EX);
             return $result;
         } catch (RuntimeException $error) {
             if (!$cache || time() - $cache['fetchedAt'] >= 86400) throw $error;
@@ -150,7 +154,7 @@ function tickerUpdateGame(array &$game, ?array $match): bool {
     return true;
 }
 
-function tickerResult(?string $start = null, ?string $end = null): array {
+function tickerResult(?string $start = null, ?string $end = null, string $club = 'HBC Apolloon Spurs'): array {
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels'));
     // Start on the most recent Wednesday, including today when it is Wednesday.
     $wednesday = $today->modify('-' . (((int)$today->format('N') + 4) % 7) . ' days');
@@ -162,7 +166,7 @@ function tickerResult(?string $start = null, ?string $end = null): array {
     }
     @set_time_limit(150);
     $calendar = tickerCalendar();
-    $games = array_values(array_filter($calendar['games'], fn($g) => $g['date'] >= $start && $g['date'] <= $end));
+    $games = array_values(array_filter($calendar['games'], fn($g) => $g['date'] >= $start && $g['date'] <= $end && clubHasGame($g, $club)));
     $urls = [];
     foreach ($games as $index => $game) {
         if (!$game['cancelled'] && $game['date'] === $today->format('Y-m-d')) {
