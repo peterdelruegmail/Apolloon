@@ -60,7 +60,7 @@ function updateClubControls() {
   $("club").required = $("source").value === "club";
   $("club-first-setting").hidden = !activeQuery || active.get("source") === "club";
   $("club-first-label").textContent = (active.get("club") || "Onze club") + " bovenaan";
-  $("club-first").disabled = busy || $("club-first-setting").hidden || !$("club").value;
+  $("club-first").disabled = busy || $("club-first-setting").hidden || !active.get("club");
 }
 function formQuery() {
   return new URLSearchParams({ source: $("source").value, club: $("club").value,
@@ -94,6 +94,7 @@ async function refresh(action = "", explicit = false) {
   else if (action === "init") query = new URLSearchParams(location.search);
   else if (action === "apply") { query = formQuery(); query.set("previousClub", previousClub); }
   else query = new URLSearchParams(activeQuery || location.search);
+  if (action === "sort" && explicit) query.set("clubFirst", $("club-first").checked ? "1" : "0");
   query.delete("view");
   query.set("action", action);
   busy = true; clearTimeout(timer);
@@ -156,7 +157,8 @@ async function refresh(action = "", explicit = false) {
 }
 $("settings").onsubmit = event => { event.preventDefault(); return refresh("apply", true); };
 for (const action of ["prev", "current", "next"]) $(action).onclick = () => refresh(action, true);
-for (const id of ["source", "club", "start", "end", "club-first"]) $(id).onchange = showDraft;
+for (const id of ["source", "club", "start", "end"]) $(id).onchange = showDraft;
+$("club-first").onchange = () => refresh("sort", true);
 for (const id of ["start", "end"]) $(id).oninput = showDraft;
 $("refresh").onclick = () => refresh(retryAction || ($("source").disabled ? "init" : ""));
 refresh("init");

@@ -31,7 +31,8 @@ reeks of leeftijd. Kies een club en klik op Toepassen om de wedstrijden te laden
 inclusief jeugd, reserves en beker, thuis en uit. Zonder clubkeuze worden geen
 wedstrijdkalenders geladen of automatisch ververst. Een eerder bewaarde keuze
 wordt bij een volgend bezoek automatisch gebruikt. De sorteerschakelaar zet
-de gekozen club bovenaan bij een gewone competitie.
+de gekozen club bovenaan bij een gewone competitie. Aan- of uitvinken past de
+sortering meteen toe, zonder op Toepassen te klikken.
 Een keuze in de dropdown of een gewijzigde datum is eerst een voorstel.
 Pas Toepassen activeert de instellingen en bewaart een gewijzigde clubvoorkeur.
 Tot dan blijven de bestaande wedstrijden, weekknoppen en automatische updates
