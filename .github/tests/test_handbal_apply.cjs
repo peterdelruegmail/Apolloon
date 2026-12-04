@@ -9,7 +9,7 @@ module.exports = (async () => {
   function page() {
     const nodes = {}, calls = [], timers = new Map();
     let responseOverride, nextTimer = 0;
-    for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection']) {
+    for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-setting', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection']) {
       nodes[id] = { id, value: id === 'refresh-seconds' ? '60' : '', checked: true, disabled: id === 'source', options: [], childElementCount: 0,
         replaceChildren(...options) { this.options = options; this.value = options[0]?.value || ''; this.innerHTML = ''; },
         set innerHTML(html) { this.html = html; this.childElementCount = html ? 1 : 0; if (id === 'source') this.value = 'club'; },
@@ -49,6 +49,7 @@ module.exports = (async () => {
     };
   }
   const first = page(); await settle();
+  assert.equal(first.nodes['club-first-setting'].hidden, true, 'Hide club-first sorting when all club matches are active');
   first.nodes.club.value = 'HBC Apolloon Spurs'; first.nodes.club.onchange();
   assert.equal(first.calls.length, 1, 'Changing clubs must not fetch or save anything');
   assert.equal(first.nodes.matches.innerHTML, '<article>Aalst</article>', 'The applied club remains visible');
@@ -84,6 +85,14 @@ module.exports = (async () => {
   assert.equal(competition.nodes.start.value, '10/12/2026', 'Polling preserves draft dates');
   await competition.nodes.refresh.onclick();
   assert.equal(new URLSearchParams(competition.calls.at(-1).url.split('?')[1]).get('source'), 'club', 'Nu verversen does not apply draft settings');
+  assert.equal(competition.nodes['club-first-setting'].hidden, true, 'A draft competition must not change controls for the active club view');
+  competition.nodes.end.value = '18/12/2026'; competition.nodes.end.onchange();
+  await competition.apply();
+  assert.equal(competition.nodes['club-first-setting'].hidden, false, 'Show club-first sorting for an applied competition');
+  competition.nodes.source.value = 'club'; competition.nodes.source.onchange();
+  assert.equal(competition.nodes['club-first-setting'].hidden, false, 'Keep sorting available until the club-only selection is applied');
+  await competition.apply();
+  assert.equal(competition.nodes['club-first-setting'].hidden, true, 'Hide sorting after applying all club matches');
 
   const interrupted = page(); await settle();
   interrupted.nodes.club.value = 'HBC Apolloon Spurs'; interrupted.nodes.club.onchange();

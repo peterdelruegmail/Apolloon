@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../../programmas/handbal-live");
 async function run() {
- const ids = ["source", "start", "end", "club-first", "club", "club-setting", "club-status", "club-first-label", "status", "matches", "period",
+ const ids = ["source", "start", "end", "club-first", "club", "club-setting", "club-status", "club-first-setting", "club-first-label", "status", "matches", "period",
   "settings", "prev", "current", "next", "refresh", "auto-refresh", "refresh-seconds", "settings-status", "active-selection"];
  const elements = Object.fromEntries(ids.map(id => [id, {
   value: "", disabled: id === "source", checked: true, textContent: "", childElementCount: 0, options: [],

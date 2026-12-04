@@ -55,10 +55,12 @@ try {
 $("auto-refresh").onchange = changeRefreshPreference;
 $("refresh-seconds").onchange = changeRefreshPreference;
 function updateClubControls() {
+  const active = new URLSearchParams(activeQuery);
   $("club-setting").hidden = $("source").value !== "club";
   $("club").required = !$("club-setting").hidden;
-  $("club-first-label").textContent = (new URLSearchParams(activeQuery).get("club") || "Onze club") + " bovenaan";
-  $("club-first").disabled = busy || !$("club").value;
+  $("club-first-setting").hidden = !activeQuery || active.get("source") === "club";
+  $("club-first-label").textContent = (active.get("club") || "Onze club") + " bovenaan";
+  $("club-first").disabled = busy || $("club-first-setting").hidden || !$("club").value;
 }
 function formQuery() {
   return new URLSearchParams({ source: $("source").value, club: $("club").value,
