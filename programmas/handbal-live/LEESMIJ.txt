@@ -1,5 +1,8 @@
 HANDBAL LIVE - INSTALLATIE OP GEWONE WEBHOSTING
 
+Documentatie van de gebruikte Clubee-API en openbare gegevensbronnen:
+CLUBEE-GEGEVENSBRONNEN.md in deze map.
+
 Vereisten
 - PHP 8.0 of hoger met de uitbreidingen cURL en DOM/XML.
 - De hosting moet HTTPS-verzoeken naar www.clubee.com en apiv3.clubee.com toestaan.

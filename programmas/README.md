@@ -3,6 +3,7 @@
 Broncode en gebruiksinstructies voor de webtoepassing en Windows-slideshow.
 
 - [Handbal Live](handbal-live/): webversie met Clubee-wedstrijden, scores, rangschikkingen, wedstrijdbladen en een ticker. Vereist webhosting met PHP; GitHub Pages voert PHP niet uit.
+- [Clubee-API en gegevensbronnen](handbal-live/CLUBEE-GEGEVENSBRONNEN.md): gebruikte adressen, hun functie en verwijzingen naar de broncode van Handbal Live.
 - [Slideshow met livescores](slideshow-livescores/): Python-broncode, voorbeeldinstellingen en gebruiksuitleg voor de Windows-versie.
 
 ## Windows-download
