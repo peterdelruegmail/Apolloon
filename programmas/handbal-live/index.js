@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", retryAction = "", retryQuery = "", appliedForm = "";
 const refreshPreferenceKey = "handbal-live-refresh";
+const clubDisplayName = name => name === "HBC Apolloon Spurs" ? "Apolloon Spurs" : name;
 function refreshSeconds() {
   const value = Number($("refresh-seconds").value);
   return Number.isInteger(value) && value >= 30 && value <= 3600 ? value : 60;
@@ -117,7 +118,9 @@ async function refresh(action = "", explicit = false) {
       activeQuery = data.query;
       if (data.options !== null) $("source").innerHTML = data.options;
       if (Array.isArray(data.clubs)) {
-        $("club").replaceChildren(new Option("Kies je club", ""), ...data.clubs.map(name => new Option(name, name)));
+        $("club").replaceChildren(new Option("Kies je club", ""), ...data.clubs
+          .slice().sort((a, b) => clubDisplayName(a).localeCompare(clubDisplayName(b), "nl"))
+          .map(name => new Option(clubDisplayName(name), name)));
       }
       const active = new URLSearchParams(data.query);
       appliedForm = new URLSearchParams({ source: active.get("source"), club: data.club,

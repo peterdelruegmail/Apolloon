@@ -56,6 +56,8 @@ module.exports = (async () => {
   assert.equal(first.timers.size, 0, 'No match polling before a club is chosen');
   assert.equal(first.get('club-setting').hidden, false);
   assert.equal(first.get('club').options.length, 3);
+  const apolloonOption = first.get('club').options.find(option => option.value === 'HBC Apolloon Spurs');
+  assert.equal(apolloonOption.text, 'Apolloon Spurs', 'Shorten the visible club name while retaining its canonical value');
   first.get('club').value = 'Aalst';
   await first.get('club').onchange();
   assert.equal(first.calls.length, 1, 'Changing the dropdown is only a draft');

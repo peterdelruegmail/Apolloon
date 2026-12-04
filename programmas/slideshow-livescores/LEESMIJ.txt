@@ -1,3 +1,8 @@
+VERSIE 12 - CLUBNAAM IN DE KEUZELIJST
+De clubdropdown toont Apolloon Spurs zonder HBC, alfabetisch onder A.
+De interne clubnaam blijft behouden voor de wedstrijdselectie en instellingen.
+Vervang de executable en bewaar je bestaande settings.ini en afbeeldingen.
+
 VERSIE 11 - CLUBKEUZE
 Kies 'Onze club' in het instellingenvenster. Met 'Alle matchen van onze club'
 zie je de wedstrijden van die club, thuis en uit. Bij een gewone reeks kun je

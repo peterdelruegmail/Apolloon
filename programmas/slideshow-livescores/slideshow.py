@@ -203,8 +203,13 @@ class Settings:
         self.division_box.bind('<<ComboboxSelected>>', self.select_division)
         ttk.Label(period, text='Onze club').grid(row=2, column=0, sticky='w', pady=(0, 6))
         self.values[('LiveScores', 'Club')] = tk.StringVar(value=conf.get('LiveScores', 'Club'))
-        self.club_box = ttk.Combobox(period, textvariable=self.values[('LiveScores', 'Club')],
-                                     values=livescores.CLUBS, state='readonly')
+        self.club_labels = {livescores.display_team_name(name): name for name in livescores.CLUBS}
+        self.club_choice = tk.StringVar(value=livescores.display_team_name(conf.get('LiveScores', 'Club')))
+        self.values[('LiveScores', 'Club')].trace_add('write', lambda *_: self.club_choice.set(
+            livescores.display_team_name(self.values[('LiveScores', 'Club')].get())))
+        self.club_box = ttk.Combobox(period, textvariable=self.club_choice,
+                                     values=sorted(self.club_labels, key=str.casefold), state='readonly')
+        self.club_box.bind('<<ComboboxSelected>>', self.select_club)
         self.club_box.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(0, 8))
         self.values[('LiveScores', 'ClubFirst')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ClubFirst'))
         self.club_first_box = ttk.Checkbutton(period, text='Wedstrijden van onze club bovenaan',
@@ -237,6 +242,9 @@ class Settings:
         ttk.Button(buttons, text='Opslaan', command=self.save).pack(side='left', padx=5)
         ttk.Button(buttons, text='Opslaan en starten', command=self.start).pack(side='left', padx=5)
         ttk.Label(panel, text='Tijdens afspelen: F2 of Esc instellingen    F11 venster/volledig scherm').grid(row=26, column=0, columnspan=3, sticky='w', pady=(18, 0))
+
+    def select_club(self, event):
+        self.values[('LiveScores', 'Club')].set(self.club_labels[self.club_choice.get()])
 
     def select_division(self, event):
         self.values[('LiveScores', 'Source')].set(self.divisions[self.division_choice.get()])

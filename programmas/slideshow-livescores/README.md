@@ -9,6 +9,10 @@ Voor beide keuzes geldt het ingestelde datumbereik, inclusief de einddatum.
 Klik op **Opslaan** of **Opslaan en starten** om je keuze vast te leggen in `settings.ini`.
 De 79 clubnamen uit Handbal Live zijn in de executable ingebouwd. Bij bestaande Apolloon-instellingen wordt HBC Apolloon Spurs automatisch geselecteerd.
 
+In de clubdropdown verschijnt deze club als **Apolloon Spurs**, alfabetisch onder A.
+De opgeslagen naam blijft **HBC Apolloon Spurs**, zodat bestaande instellingen en
+de wedstrijdselectie blijven werken. Voor deze aanpassing zijn geen nieuwe bibliotheken nodig.
+
 De clubkeuze doorzoekt de openbare Clubee-competities van het standaardseizoen.
 Dubbele wedstrijdnummers verschijnen één keer. De kalender wordt vijf minuten
 bewaard; scores worden bij elke ingestelde controle opnieuw opgehaald.
