@@ -110,6 +110,8 @@ function competitionParseGames(string $html): array {
             $names = [cardText(cardField($xpath, $home, 'name')), cardText(cardField($xpath, $away, 'name'))];
             $date = cardText(cardField($xpath, $card[3], 'date'));
             $timeText = cardText(cardField($xpath, $card[3], 'time'));
+            // Upcoming matches show their kickoff in the centre instead of beside the date.
+            if ($timeText === '') $timeText = cardText(cardField($xpath, $card[3], 'kickoff'));
             $time = preg_match('/^(?:[01]?[0-9]|2[0-3]):[0-5][0-9]$/D', $timeText) ? $timeText : null;
             // Only read the score element: a kickoff time also contains a colon.
             $scoreText = cardText(cardField($xpath, $card[3], 'score'));

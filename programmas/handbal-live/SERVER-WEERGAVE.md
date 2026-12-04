@@ -2,6 +2,8 @@
 
 De bestaande adressen index.html en ticker.html blijven bestaan. PHP haalt de competities en scores op, valideert de invoer, kiest de periode, sorteert en bouwt de wedstrijdweergave. De browser ontvangt alleen de benodigde HTML, formulierwaarden en status. index.js verzorgt de bediening en het verversen; ticker.js verzorgt daarnaast de animatie.
 
+De competitieparser leest het uur zowel naast de datum als uit het aparte kickoffveld bij geplande wedstrijden. Beide verschijnen na de datum in de wedstrijdkaart; een aftraptijd wordt niet als score gelezen.
+
 Upload de volledige gewijzigde set samen, inclusief de nieuwe CSS-bestanden. De bestaande JSON-adressen blijven beschikbaar voor andere pagina's en koppelingen. De productie-workflow publiceert pas na samenvoegen met main.
 
 De opmaak staat volledig in CSS-bestanden: `styles.css` voor gedeelde kleuren, `index.css`, `score.css`, `ticker.css`, `ticker-voorbeeld.css`, `wedstrijdblad.css` en `ranking/standings.css` voor de pagina's. JavaScript geeft alleen de berekende animatiepositie aan de ticker door via de CSS-variabele `--ticker-offset`. De HTML-download van het wedstrijdblad neemt de geladen stylesheet en weergegeven inhoud mee voor offline gebruik; er is geen afzonderlijke kopie van de opmaak of rapportgenerator meer.

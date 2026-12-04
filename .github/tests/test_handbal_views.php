@@ -42,6 +42,16 @@ $parsed = competitionParseGames($fixture);
 check(count($parsed) === 1, 'One parsed match, duplicate overlay link ignored');
 check($parsed[0]['home'] === 'Apolloon & Spurs' && $parsed[0]['score'] === '0 - 0', 'Decoded team and zero score');
 check($parsed[0]['date'] === '2026-11-24' && $parsed[0]['time'] === '9:30', 'Match date/time retained');
+$upcomingFixture = str_replace('<div class="x_time">9:30</div>', '', $fixture);
+$upcomingFixture = str_replace('<div class="x_score">0 : 0</div>',
+    '<div class="x_mid"><span class="x_kickoff">20:15</span></div>', $upcomingFixture);
+$upcomingParsed = competitionParseGames($upcomingFixture);
+check($upcomingParsed[0]['time'] === '20:15' && $upcomingParsed[0]['score'] === null,
+    'Upcoming kickoff retained without treating it as a score');
+check(str_contains(viewMatches($upcomingParsed), '24/11/2026 om 20:15'), 'Upcoming kickoff displayed after date');
+check(str_contains(viewMatches($parsed), '24/11/2026 om 9:30'), 'Played match time displayed after date');
+check(competitionParseGames(str_replace('20:15', 'Onbekend', $upcomingFixture))[0]['time'] === null,
+    'Unknown kickoff does not become an invented time');
 check(competitionParseGames(str_replace('24/11/2026', '31/02/2026', $fixture)) === [], 'Invalid upstream date skipped');
 check(competitionParseGames('<p>Service unavailable</p>') === [], 'Unknown HTML does not become a match');
 $cdnLogo = 'https://d28kyj1r8oju1l.cloudfront.net/logo.png';
