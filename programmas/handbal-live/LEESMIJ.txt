@@ -60,7 +60,7 @@ met source=apolloon blijven naar Apolloon verwijzen.
 De clublogo's bij de gekozen wedstrijd worden rechtstreeks vanaf Clubee
 getoond. Als een logo ontbreekt of niet kan laden, blijft de teamnaam staan.
 Het vinkje voor 'Clubee - om de ... seconden' schakelt automatisch verversen
-aan of uit. Het interval is instelbaar van 5 tot 3600 seconden, standaard 30.
+aan of uit. Het interval is instelbaar van 30 tot 3600 seconden, standaard 60.
 De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
 aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
 werken. Een al gevraagde kalenderscan wordt wel in kleine stappen voltooid.
@@ -79,7 +79,7 @@ Voor een blijvende private cache kan de hosting
 HANDBAL_LIVE_CACHE_DIR instellen op een schrijfbare map buiten de publieke site.
 De actuele scores worden na het laden alleen voor de relevante wedstrijden
 van vandaag gecontroleerd. De losse scorepagina behoudt haar verversgedrag;
-de Apolloon-ticker gebruikt de eigen Apolloon-kalender en vernieuwt die dagelijks.
+de Apolloon-ticker ververst de scores elke 60 seconden en vernieuwt de eigen kalender dagelijks.
 De URL onthoudt de gekozen instellingen en wedstrijd en kan worden gedeeld.
 
 APARTE SCOREPAGINA

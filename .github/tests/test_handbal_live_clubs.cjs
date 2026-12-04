@@ -21,7 +21,7 @@ module.exports = (async () => {
     }
     const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection'];
     ids.forEach(id => elements.set(id, new Element(id)));
-    elements.get('refresh-seconds').value = '30';
+    elements.get('refresh-seconds').value = '60';
     elements.get('source').disabled = true;
     const context = vm.createContext({
       URLSearchParams, AbortSignal, console,

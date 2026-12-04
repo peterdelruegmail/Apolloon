@@ -267,7 +267,7 @@ function tickerResult(?string $start = null, ?string $end = null, string $club =
     if ($updates && !tickerSaveLiveGames($livePath, $updates)) $warning .= ($warning ? ' ' : '') . 'De laatste live scores konden niet worden bewaard voor weeknavigatie.';
     if ($failures) $warning .= ($warning ? ' ' : '') . $failures . ' scorecontrole(s) mislukt; zie niet bijgewerkt.';
     return ['games' => $games, 'start' => $start, 'end' => $end,
-        'refreshing' => !empty($calendar['refreshing']), 'retryAfter' => $calendar['retryAfter'] ?? 30,
+        'refreshing' => !empty($calendar['refreshing']), 'retryAfter' => $calendar['retryAfter'] ?? 60,
         'calendarCheckedAt' => $calendar['checkedAt'], 'checkedAt' => $navigation || !empty($calendar['refreshing']) ? $knownCheckedAt : gmdate('Y-m-d\TH:i:s\Z'),
         'warning' => $warning, 'stale' => isset($calendar['warning'])];
 }

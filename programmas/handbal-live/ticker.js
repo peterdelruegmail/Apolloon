@@ -59,7 +59,7 @@ function animate(timestamp) {
 }
 requestAnimationFrame(animate);
 async function refresh() {
-  let delay = 30000;
+  let delay = 60000;
   const query = new URLSearchParams();
   for (const key of ['start', 'end']) if (params.has(key)) query.set(key, params.get(key));
   try {

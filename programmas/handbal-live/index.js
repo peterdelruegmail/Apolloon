@@ -4,7 +4,7 @@ let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = ""
 const refreshPreferenceKey = "handbal-live-refresh";
 function refreshSeconds() {
   const value = Number($("refresh-seconds").value);
-  return Number.isInteger(value) && value >= 5 && value <= 3600 ? value : 30;
+  return Number.isInteger(value) && value >= 30 && value <= 3600 ? value : 60;
 }
 function setBusyControls(disabled) {
   for (const field of document.querySelectorAll("input, select, button")) {
@@ -48,7 +48,7 @@ async function responseJson(response) {
 try {
   const saved = JSON.parse(localStorage.getItem(refreshPreferenceKey));
   if (saved && typeof saved.enabled === "boolean") $("auto-refresh").checked = saved.enabled;
-  if (saved && Number.isInteger(saved.seconds) && saved.seconds >= 5 && saved.seconds <= 3600) {
+  if (saved && Number.isInteger(saved.seconds) && saved.seconds >= 30 && saved.seconds <= 3600) {
     $("refresh-seconds").value = String(saved.seconds);
   }
 } catch (_) { }

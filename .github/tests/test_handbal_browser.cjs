@@ -12,7 +12,7 @@ async function run() {
   set innerHTML(html) { this.html = html; this.childElementCount = html.includes("<article") ? 1 : 0; },
   get innerHTML() { return this.html || ""; }
  }]));
- elements["refresh-seconds"].value = "30";
+ elements["refresh-seconds"].value = "60";
  const query = "source=https%3A%2F%2Fwww.clubee.com%2Fhandballbelgium%2Ftestv4&from=2026-11-23&to=2026-11-29&clubFirst=1&club=Aalst";
  let payload = {query, club: "Aalst", from: "23/11/2026", to: "29/11/2026", options: '<option value="test">Test</option>',
   period: "23/11/2026 - 29/11/2026", html: "<article>Match</article>", status: "One match"};
@@ -71,7 +71,7 @@ async function run() {
   addEventListener(name, callback) { listeners[id + ":" + name] = callback; },
   querySelectorAll: () => [], append() {}, setAttribute() {}
  }]));
- let frame, tickerTimer;
+ let frame, tickerTimer, tickerDelay, tickerAvailable = true;
  let tickerPayload = {
   html: "Geen wedstrijden van Apolloon Spurs in deze periode", hasGames: false, warning: "", checkedAt: "12:00:00"
  };
@@ -80,12 +80,13 @@ async function run() {
   location: {search: "?speed=99&start=2026-01-01&end=2026-01-07"},
   matchMedia: () => ({matches: false, addEventListener() {}}),
   ResizeObserver: class { constructor(callback) { resize = callback; } observe() {} }, URLSearchParams, AbortSignal, Error,
-  requestAnimationFrame(callback) { frame = callback; }, setTimeout(callback) { tickerTimer = callback; },
-  async fetch(url) { requested = url; return {ok: true, json: async () => tickerPayload}; }
+  requestAnimationFrame(callback) { frame = callback; }, setTimeout(callback, delay) { tickerTimer = callback; tickerDelay = delay; },
+  async fetch(url) { requested = url; if (!tickerAvailable) throw Error('Upstream unavailable'); return {ok: true, json: async () => tickerPayload}; }
  });
  vm.runInContext(fs.readFileSync(path.join(root, "ticker.js"), "utf8"), tickerContext);
  await new Promise(resolve => setImmediate(resolve));
  assert(requested.includes("view=ticker") && requested.includes("start=2026-01-01"));
+ assert.equal(tickerDelay, 60000, "Ticker refreshes every 60 seconds");
  frame(1000); frame(2000);
  assert.equal(offsets["--ticker-offset"], undefined, "Empty ticker does not scroll");
  tickerPayload = {...tickerPayload, html: '<span class="match">Apolloon 12 - 10</span>', hasGames: true};
@@ -101,6 +102,9 @@ async function run() {
  const pausedOffset = offsets["--ticker-offset"];
  frame(2300);
  assert.equal(offsets["--ticker-offset"], pausedOffset, "Paused ticker stays still");
+ tickerAvailable = false;
+ await tickerTimer();
+ assert.equal(tickerDelay, 60000, "Ticker error retries also wait 60 seconds");
  console.log("All browser regression checks passed.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

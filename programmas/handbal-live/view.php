@@ -29,7 +29,7 @@ try {
         $reload = $calendar && time() - $calendar['fetchedAt'] >= 86400 && !is_file($directory . '/progress-v3.json');
         $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null, reload: (bool)$reload);
         respond(['html' => !empty($data['loading']) ? viewEscape($data['warning']) : viewTicker($data['games']),
-            'loading' => !empty($data['loading']), 'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 30,
+            'loading' => !empty($data['loading']), 'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 60,
             'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
             'checkedAt' => (new DateTimeImmutable($data['checkedAt']))->setTimezone(new DateTimeZone('Europe/Brussels'))->format('H:i:s')]);
     }
@@ -125,7 +125,7 @@ try {
         elseif (!empty($data['stale'])) $status .= ' De laatste succesvolle wedstrijdlijst wordt getoond.';
         if ($failures) $status .= ' ' . $failures . ' live-scorecontrole(s) mislukt; de score uit de wedstrijdlijst blijft staan.';
         respond($base + ['html' => viewMatches($games), 'count' => count($games), 'status' => $status,
-            'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 30]);
+            'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 60]);
     } catch (Throwable $error) {
         // Keep the last displayed results only when their filters still match.
         respond($base + ['error' => $error instanceof RuntimeException ? $error->getMessage() : 'De server kon de wedstrijden niet verwerken. Probeer opnieuw.'], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);

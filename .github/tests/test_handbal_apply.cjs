@@ -10,7 +10,7 @@ module.exports = (async () => {
     const nodes = {}, calls = [], timers = new Map();
     let responseOverride, nextTimer = 0;
     for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection']) {
-      nodes[id] = { id, value: id === 'refresh-seconds' ? '30' : '', checked: true, disabled: id === 'source', options: [], childElementCount: 0,
+      nodes[id] = { id, value: id === 'refresh-seconds' ? '60' : '', checked: true, disabled: id === 'source', options: [], childElementCount: 0,
         replaceChildren(...options) { this.options = options; this.value = options[0]?.value || ''; this.innerHTML = ''; },
         set innerHTML(html) { this.html = html; this.childElementCount = html ? 1 : 0; if (id === 'source') this.value = 'club'; },
         get innerHTML() { return this.html || ''; },

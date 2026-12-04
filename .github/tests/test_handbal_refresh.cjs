@@ -11,7 +11,7 @@ module.exports = (async () => {
     let responseOverride, nextTimer = 0;
     if (stored) values.set('handbal-live-refresh', JSON.stringify(stored));
     for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection']) {
-      nodes[id] = { id, value: id === 'refresh-seconds' ? '30' : '', checked: true, disabled: id === 'source', options: [],
+      nodes[id] = { id, value: id === 'refresh-seconds' ? '60' : '', checked: true, disabled: id === 'source', options: [],
         childElementCount: 0, textContent: '',
         replaceChildren(...options) { this.options = options; this.value = options[0]?.value || ''; this.innerHTML = ''; },
         set innerHTML(html) { this.html = html; this.childElementCount = html ? 1 : 0; if (id === 'source') this.value = 'club'; },
@@ -46,7 +46,7 @@ module.exports = (async () => {
   const first = page();
   await settle();
   assert.equal(first.timers.size, 1);
-  assert.equal([...first.timers.values()][0].delay, 30000, 'Default refresh interval is 30 seconds');
+  assert.equal([...first.timers.values()][0].delay, 60000, 'Default refresh interval is 60 seconds');
   const initialRequests = first.requests.length;
   first.nodes['auto-refresh'].checked = false;
   first.nodes['auto-refresh'].onchange();
@@ -62,7 +62,23 @@ module.exports = (async () => {
   assert.deepEqual(JSON.parse(first.values.get('handbal-live-refresh')), { enabled: true, seconds: 75 });
   first.nodes['refresh-seconds'].value = '0';
   first.nodes['refresh-seconds'].onchange();
-  assert.equal(first.nodes['refresh-seconds'].value, '30', 'Invalid interval resets to the default');
+  assert.equal(first.nodes['refresh-seconds'].value, '60', 'Invalid interval resets to the default');
+  for (const invalid of ['29', '30.5', '3601']) {
+    first.nodes['refresh-seconds'].value = invalid;
+    first.nodes['refresh-seconds'].onchange();
+    assert.equal(first.nodes['refresh-seconds'].value, '60', 'Invalid interval must fall back to 60 seconds');
+    assert.equal([...first.timers.values()][0].delay, 60000);
+  }
+  first.nodes['refresh-seconds'].value = '30';
+  first.nodes['refresh-seconds'].onchange();
+  assert.equal([...first.timers.values()][0].delay, 30000, 'Minimum allowed interval is 30 seconds');
+  const tooFast = page({ enabled: false, seconds: 5 });
+  await settle();
+  assert.equal(tooFast.nodes['refresh-seconds'].value, '60', 'Previously stored short intervals use the new default');
+  assert.equal(tooFast.nodes['auto-refresh'].checked, false, 'Migrating an interval preserves the on/off choice');
+  const minimum = page({ enabled: true, seconds: 30 });
+  await settle();
+  assert.equal([...minimum.timers.values()][0].delay, 30000, 'Keep a valid saved minimum interval');
 
   const returning = page({ enabled: false, seconds: 60 });
   await settle();
