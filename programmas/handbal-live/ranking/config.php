@@ -5,7 +5,7 @@ return [
     'season' => 220,
     'leagues' => [
         'Heren1' => 18702, 'Heren2' => 18707, 'Heren3' => 18713,
-        'Dames1' => 18710, 'Dames2' => 18716,
+        'Dames1' => 18710, 
         'U18' => 18718, 'U18VHVQual' => 18717,
         'U16' => 18720, 'U16VHVQual' => 18719,
         'U14' => 18726, 'U14VHVQual' => 18725,
