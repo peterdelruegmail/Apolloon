@@ -19,8 +19,9 @@ module.exports = (async () => {
       }
       get innerHTML() { return this.html; }
     }
-    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh'];
+    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds'];
     ids.forEach(id => elements.set(id, new Element(id)));
+    elements.get('refresh-seconds').value = '30';
     elements.get('source').disabled = true;
     const context = vm.createContext({
       URLSearchParams, AbortSignal, console,
@@ -31,15 +32,15 @@ module.exports = (async () => {
       clearTimeout: id => timers.delete(id),
       fetch: async (url, options) => {
         calls.push({ url, options });
-        if (url === 'club-preference.php') return { ok: !saveFails, json: async () => saveFails
-          ? { error: 'Opslag niet beschikbaar.' } : { status: 'Club bewaard.' } };
+        if (url === 'club-preference.php') return { ok: !saveFails, text: async () => JSON.stringify(saveFails
+          ? { error: 'Opslag niet beschikbaar.' } : { status: 'Club bewaard.' }) };
         const request = new URLSearchParams(url.split('?')[1]);
         const init = request.get('action') === 'init';
         const club = init ? savedClub : request.get('club');
         const source = init ? 'club' : request.get('source');
         const query = new URLSearchParams({ source, club, from: '2026-12-01', to: '2026-12-06', clubFirst: '1' }).toString();
         const waiting = source === 'club' && !club;
-        return { ok: true, json: async () => ({ query, club, from: '01/12/2026', to: '06/12/2026', period: 'Deze week',
+        return { ok: true, text: async () => JSON.stringify({ query, club, from: '01/12/2026', to: '06/12/2026', period: 'Deze week',
           options: init ? '<option value="club" selected>Alle matchen van onze club</option>' : null,
           clubs: init ? ['Aalst', 'HBC Apolloon Spurs'] : null,
           html: waiting ? '' : '<article>Wedstrijd</article>', count: waiting ? 0 : 1,

@@ -44,7 +44,7 @@ op een schrijfbare, private map BUITEN de publieke website-map. De hosting
 mag die map dan niet automatisch leegmaken.
 
 Upload bij deze wijziging index.html, index.js, index.css, view.php,
-server-view.php, club-ticker-data.php, clubs.php, club-catalog.php en
+server-view.php, club-ticker-data.php, clubs.php, ticker.html, ticker.js, club-catalog.php en
 club-preference.php samen. De clubdropdown gebruikt een meegeleverde lijst
 van 4 december 2026 en vult die na een volledige kalenderscan aan met nieuw
 gevonden clubs. De uitgebreide lijst is bij de volgende paginaopening beschikbaar.
@@ -55,7 +55,23 @@ met source=apolloon blijven naar Apolloon verwijzen.
 
 De clublogo's bij de gekozen wedstrijd worden rechtstreeks vanaf Clubee
 getoond. Als een logo ontbreekt of niet kan laden, blijft de teamnaam staan.
-De pagina vraagt elke 30 seconden een nieuwe stand op zolang het tabblad open is.
+Het vinkje voor 'Clubee - om de ... seconden' schakelt automatisch verversen
+aan of uit. Het interval is instelbaar van 5 tot 3600 seconden, standaard 30.
+De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
+aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
+werken. Een al gevraagde kalenderscan wordt wel in kleine stappen voltooid.
+
+De weekknoppen filteren de opgeslagen clubkalender zonder opnieuw alle reeksen
+of live scores op te halen. Bij 'Nu verversen' of een automatische update wordt
+een kalender ouder dan 15 minuten in stappen van maximaal vier reeksen vernieuwd.
+De laatste volledige kalender blijft ondertussen zichtbaar. Zonder bruikbare
+cache verschijnt de voortgang totdat alle reeksen verwerkt zijn. De cache wordt
+maximaal een dag als volledige terugval gebruikt. PHP houdt geen 57 HTML-pagina's
+meer tegelijk in het geheugen. Voor een blijvende private cache kan de hosting
+HANDBAL_LIVE_CACHE_DIR instellen op een schrijfbare map buiten de publieke site.
+De actuele scores worden na het laden alleen voor de relevante wedstrijden
+van vandaag gecontroleerd. De losse scorepagina en ticker behouden hun eigen
+verversgedrag.
 De URL onthoudt de gekozen instellingen en wedstrijd en kan worden gedeeld.
 
 APARTE SCOREPAGINA

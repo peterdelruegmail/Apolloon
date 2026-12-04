@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 /** Canonical club names, without the competition/category suffix used by Clubee. */
 function clubName(string $team): string {
+    static $names = [];
+    return $names[$team] ?? ($names[$team] = clubNormaliseName($team));
+}
+
+function clubNormaliseName(string $team): string {
     $name = trim(preg_replace('/\s+/u', ' ', preg_replace('/\s*\(.*$/u', '', $team)));
     if (preg_match('/^Heren 1 SHL Besox Handbalclub Izegem$/iu', $name)) return 'Besox Izegem';
     if (str_starts_with($name, 'Maasmechelen 65')) return 'Maasmechelen 65';
@@ -43,6 +48,8 @@ function clubName(string $team): string {
 }
 
 function clubDataDirectory(): string {
+    $configured = getenv('HANDBAL_LIVE_CACHE_DIR');
+    if (is_string($configured) && $configured !== '') return rtrim($configured, '/\\');
     return sys_get_temp_dir() . '/handbal-live-' . substr(hash('sha256', __DIR__), 0, 16);
 }
 

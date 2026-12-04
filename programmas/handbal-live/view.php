@@ -1,5 +1,19 @@
 <?php
 declare(strict_types=1);
+// Keep PHP errors out of the transport, including fatal memory/time-limit errors.
+ini_set('display_errors', '0');
+$jsonBufferLevel = ob_get_level();
+ob_start();
+$jsonReserve = str_repeat(' ', 65536);
+register_shutdown_function(static function () use (&$jsonReserve, $jsonBufferLevel): void {
+    $error = error_get_last();
+    if (!$error || !in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+    $jsonReserve = '';
+    while (ob_get_level() > $jsonBufferLevel) ob_end_clean();
+    http_response_code(503);
+    header('Content-Type: application/json; charset=utf-8');
+    echo '{"error":"De server kon de aanvraag niet voltooien. Probeer opnieuw; de kalenderscan wordt in kleine stappen uitgevoerd."}';
+});
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -11,7 +25,9 @@ foreach ($_GET as $value) if (!is_string($value)) respond(['error' => 'Ongeldige
 try {
     if (($_GET['view'] ?? '') === 'ticker') {
         $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null);
-        respond(['html' => viewTicker($data['games']), 'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
+        respond(['html' => !empty($data['loading']) ? viewEscape($data['warning']) : viewTicker($data['games']),
+            'loading' => !empty($data['loading']), 'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 30,
+            'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
             'checkedAt' => (new DateTimeImmutable($data['checkedAt']))->setTimezone(new DateTimeZone('Europe/Brussels'))->format('H:i:s')]);
     }
     require_once __DIR__ . '/competition-data.php';
@@ -25,6 +41,8 @@ try {
     $clubs = clubDirectory();
     if ($club !== '' && !in_array($club, $clubs, true)) throw new RuntimeException('Kies een club uit de lijst.', 400);
     $options = null;
+    $menu = [];
+    $menuError = null;
     if ($action === 'init') {
         try {
             $menu = competitionMenu();
@@ -38,6 +56,7 @@ try {
             }
             $options = viewOptions($menu, $source);
         } catch (RuntimeException $error) {
+            $menuError = $error;
             $options = viewOptions([], $source);
             if ($source !== 'club') {
                 $options .= '<option selected value="' . viewEscape($source) . '">Competitie - rechtstreekse link</option>';
@@ -56,7 +75,20 @@ try {
     }
     try {
         $allClub = $source === 'club';
-        $data = $allClub ? tickerResult($from, $to, $club) : competitionGames($source);
+        $navigation = in_array($action, ['prev', 'next', 'current'], true);
+        if ($allClub && $menuError !== null) {
+            // Do not repeat a failed 20-second menu request within this response.
+            $cached = tickerReadCache(clubDataDirectory() . '/calendar-all-clubs-v2.json');
+            if ($cached && time() - $cached['fetchedAt'] < 86400) $navigation = true;
+            else {
+                $stage = tickerReadCache(clubDataDirectory() . '/calendar-progress-v1.json');
+                if (!$stage || time() - $stage['fetchedAt'] >= 1800) throw $menuError;
+            }
+        }
+        $data = $allClub ? tickerResult($from, $to, $club, $navigation, array_column($menu, 'source')) : competitionGames($source);
+        if (!empty($data['loading'])) {
+            respond($base + ['html' => '', 'count' => 0, 'loading' => true, 'retryAfter' => $data['retryAfter'], 'status' => $data['warning']], 202);
+        }
         $games = viewSelectGames($data['games'], $from, $to, $clubFirst, $club);
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
         $urls = [];
@@ -83,11 +115,12 @@ try {
         if (!empty($data['warning'])) $status .= ' ' . $data['warning'];
         elseif (!empty($data['stale'])) $status .= ' De laatste succesvolle wedstrijdlijst wordt getoond.';
         if ($failures) $status .= ' ' . $failures . ' live-scorecontrole(s) mislukt; de score uit de wedstrijdlijst blijft staan.';
-        respond($base + ['html' => viewMatches($games), 'count' => count($games), 'status' => $status]);
-    } catch (RuntimeException $error) {
+        respond($base + ['html' => viewMatches($games), 'count' => count($games), 'status' => $status,
+            'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 30]);
+    } catch (Throwable $error) {
         // Keep the last displayed results only when their filters still match.
-        respond($base + ['error' => $error->getMessage()], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);
+        respond($base + ['error' => $error instanceof RuntimeException ? $error->getMessage() : 'De server kon de wedstrijden niet verwerken. Probeer opnieuw.'], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);
     }
-} catch (RuntimeException $error) {
-    respond(['error' => $error->getMessage()], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);
+} catch (Throwable $error) {
+    respond(['error' => $error instanceof RuntimeException ? $error->getMessage() : 'De server kon de aanvraag niet verwerken. Probeer opnieuw.'], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);
 }

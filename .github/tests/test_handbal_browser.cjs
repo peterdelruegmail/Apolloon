@@ -5,26 +5,25 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../../programmas/handbal-live");
 async function run() {
  const ids = ["source", "start", "end", "club-first", "club", "club-setting", "club-status", "club-first-label", "status", "matches", "period",
-  "settings", "prev", "current", "next", "refresh"];
+  "settings", "prev", "current", "next", "refresh", "auto-refresh", "refresh-seconds"];
  const elements = Object.fromEntries(ids.map(id => [id, {
   value: "", disabled: id === "source", checked: true, textContent: "", childElementCount: 0, options: [],
   replaceChildren() { this.innerHTML = ""; this.childElementCount = 0; },
   set innerHTML(html) { this.html = html; this.childElementCount = html.includes("<article") ? 1 : 0; },
   get innerHTML() { return this.html || ""; }
  }]));
- const buttons = ["prev", "current", "next", "refresh"].map(id => elements[id]);
- const fields = ["source", "start", "end", "club-first", "club"].map(id => elements[id]);
+ elements["refresh-seconds"].value = "30";
  const query = "source=https%3A%2F%2Fwww.clubee.com%2Fhandballbelgium%2Ftestv4&from=2026-11-23&to=2026-11-29&clubFirst=1&club=Aalst";
  let payload = {query, club: "Aalst", from: "23/11/2026", to: "29/11/2026", options: '<option value="test">Test</option>',
   period: "23/11/2026 - 29/11/2026", html: "<article>Match</article>", status: "One match"};
  let ok = true, requested, timer, address;
  const context = vm.createContext({
-  document: {getElementById: id => elements[id], querySelectorAll: selector => selector === "button" ? buttons : fields},
+  document: {getElementById: id => elements[id], querySelectorAll: () => Object.values(elements)},
   location: {search: "?view=ticker&from=2026-11-23&to=2026-11-29"},
   history: {replaceState: (_, __, url) => { address = url; }},
   URLSearchParams, AbortSignal, Error,
   clearTimeout() {}, setTimeout(callback) { timer = callback; },
-  async fetch(url) { requested = url; return {ok, json: async () => payload}; }
+  async fetch(url) { requested = url; return {ok, text: async () => JSON.stringify(payload)}; }
  });
  vm.runInContext(fs.readFileSync(path.join(root, "index.js"), "utf8"), context);
  await new Promise(resolve => setImmediate(resolve));

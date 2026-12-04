@@ -59,13 +59,15 @@ function animate(timestamp) {
 }
 requestAnimationFrame(animate);
 async function refresh() {
+  let delay = 30000;
   const query = new URLSearchParams();
   for (const key of ['start', 'end']) if (params.has(key)) query.set(key, params.get(key));
   try {
-    const response = await fetch('view.php?view=ticker&' + query, { cache: 'no-store', signal: AbortSignal.timeout(145000) });
+    const response = await fetch('view.php?view=ticker&' + query, { cache: 'no-store', signal: AbortSignal.timeout(35000) });
     const data = await response.json();
     if (!response.ok) throw Error(data.error || 'Wedstrijden ophalen is mislukt.');
     if (typeof data.html !== 'string') throw Error('Ongeldige wedstrijdgegevens.');
+    if (data.loading || data.refreshing) delay = 1000;
     render(data.html, data.hasGames);
     lastSuccess = data.checkedAt;
     statusElement.textContent = data.warning || '';
@@ -74,6 +76,6 @@ async function refresh() {
     statusElement.hidden = false;
     statusElement.textContent = (error.name === 'TimeoutError' ? 'Clubee reageert niet op tijd.' : error.message)
       + (lastSuccess ? ' Laatste geslaagde controle: ' + lastSuccess + '.' : '') + ' Automatisch opnieuw proberen.';
-  } finally { setTimeout(refresh, 30000); }
+  } finally { setTimeout(refresh, delay); }
 }
 refresh();
