@@ -9,15 +9,17 @@ import urllib.error
 import ssl
 import time
 import truststore
+from club_names import CLUBS, DEFAULT_CLUB, plays_for
 
 ROOT = 'https://www.clubee.com/handballbelgium'
-CLUB_SOURCE = 'apolloon-spurs'
-CLUB_LABEL = 'Alle matchen van Apolloon Spurs'
+CLUB_SOURCE = 'club'
+LEGACY_CLUB_SOURCE = 'apolloon-spurs'
+CLUB_LABEL = 'Alle matchen van onze club'
 _club_calendar = None
 
 
 def valid_source(source, allow_club=True):
-    return (allow_club and source == CLUB_SOURCE) or bool(re.fullmatch(
+    return (allow_club and source in (CLUB_SOURCE, LEGACY_CLUB_SOURCE)) or bool(re.fullmatch(
         r'https://(?:www\.)?clubee\.com/handballbelgium/[\w-]+v4(?:/leagues/\d+/seasons/\d+)?/?', source))
 
 
@@ -123,10 +125,13 @@ def live_game(game):
         game['time'] = '' if data.get('time_unknown') else stamp.strftime('%H:%M')
     return game
 
-def club_games():
-    """Cache complete scans for five minutes; current scores refresh separately."""
+def club_games(club=DEFAULT_CLUB):
+    """Keep the most recent complete club calendar for five minutes."""
     global _club_calendar
-    if _club_calendar is not None and time.monotonic() - _club_calendar[0] < 300:
+    if club not in CLUBS:
+        raise ValueError('Kies een club uit de lijst.')
+    if (_club_calendar is not None and _club_calendar[2] == club
+            and time.monotonic() - _club_calendar[0] < 300):
         return [dict(game) for game in _club_calendar[1]]
     found, failures = {}, []
     items = competitions()
@@ -137,7 +142,7 @@ def club_games():
         for item, future in futures:
             try:
                 for game in future.result():
-                    if any(re.search(r'\bapolloon\b', game[side], re.I) for side in ('home', 'away')):
+                    if plays_for(game, club):
                         found[game['id']] = game
             except Exception as exc:
                 failures.append(f"{item['name']}: {exc}")
@@ -145,12 +150,15 @@ def club_games():
         raise ConnectionError('Clubkalender onvolledig; niet alle reeksen konden worden gelezen. '
                               + '; '.join(failures))
     ordered = sorted(found.values(), key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
-    _club_calendar = (time.monotonic(), ordered)
+    _club_calendar = (time.monotonic(), ordered, club)
     return [dict(game) for game in ordered]
 
 
-def load_scores(source, start, end):
-    calendar = club_games() if source == CLUB_SOURCE else games(source)
+def load_scores(source, start, end, club=DEFAULT_CLUB, club_first=False):
+    club_mode = source in (CLUB_SOURCE, LEGACY_CLUB_SOURCE)
+    if source == LEGACY_CLUB_SOURCE:
+        club = DEFAULT_CLUB
+    calendar = club_games(club) if club_mode else games(source)
     selected = [g for g in calendar if start <= g['date'] <= end]
     failures = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
@@ -164,6 +172,8 @@ def load_scores(source, start, end):
                 selected[i]['score'] = (selected[i]['score'] or '—') + ' (niet bijgewerkt)'
     selected = [g for g in selected if start <= g['date'] <= end]
     selected.sort(key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
+    if not club_mode and club_first and club:
+        selected.sort(key=lambda g: not plays_for(g, club))
     return selected, failures
 
 def display_team_name(value):

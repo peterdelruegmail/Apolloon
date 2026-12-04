@@ -1,3 +1,10 @@
+VERSIE 11 - CLUBKEUZE
+Kies 'Onze club' in het instellingenvenster. Met 'Alle matchen van onze club'
+zie je de wedstrijden van die club, thuis en uit. Bij een gewone reeks kun je
+'Wedstrijden van onze club bovenaan' aanvinken. Klik op 'Opslaan en starten'.
+Vervang bij een update de executable. Bewaar settings.ini en je afbeeldingen.
+Bestaande Apolloon-instellingen kiezen automatisch HBC Apolloon Spurs.
+
 VERSIE 9 - APOLLOON SPURS ZONDER HBC
 Ploegnamen zoals HBC Apolloon Spurs U14 verschijnen als Apolloon Spurs U14.
 Bewaar bij het bijwerken je bestaande settings.ini en afbeeldingen.
@@ -8,7 +15,7 @@ Vervang de executable en bewaar je bestaande settings.ini en afbeeldingen.
 
 KEUZE VAN DE WEDSTRIJDEN
 Onder 'Wedstrijden en periode' kies je bij 'Wedstrijden van':
-- Alle matchen van Apolloon Spurs: heren, dames, jeugd en bekers, thuis en uit.
+- Alle matchen van onze club: heren, dames, jeugd en bekers, thuis en uit.
 - Een bepaalde reeks: alle wedstrijden van die reeks.
 De gekozen periode geldt voor beide opties. Je keuze wordt bewaard.
 Bestaande settings.ini-bestanden blijven werken. Bewaar je eigen instellingen.

@@ -2,11 +2,12 @@
 
 Onder **Wedstrijden en periode → Wedstrijden van** kies je tussen:
 
-- **Alle matchen van Apolloon Spurs**: heren, dames, jeugd en bekers, thuis en uit.
-- **Een bepaalde reeks** uit de competitielijst: alle wedstrijden van die reeks.
+- **Alle matchen van onze club** toont heren, dames, jeugd en bekers, thuis en uit, voor de club die je bij **Onze club** kiest.
+- **Een bepaalde reeks** toont alle wedstrijden van die reeks. Met **Wedstrijden van onze club bovenaan** geef je de gekozen club voorrang in de ticker.
 
 Voor beide keuzes geldt het ingestelde datumbereik, inclusief de einddatum.
-De keuze wordt opgeslagen. Bestaande instellingen voor een reeks blijven werken.
+Klik op **Opslaan** of **Opslaan en starten** om je keuze vast te leggen in `settings.ini`.
+De 79 clubnamen uit Handbal Live zijn in de executable ingebouwd. Bij bestaande Apolloon-instellingen wordt HBC Apolloon Spurs automatisch geselecteerd.
 
 De clubkeuze doorzoekt de openbare Clubee-competities van het standaardseizoen.
 Dubbele wedstrijdnummers verschijnen één keer. De kalender wordt vijf minuten

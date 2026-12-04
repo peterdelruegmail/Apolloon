@@ -19,7 +19,8 @@ BASE = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resol
 CONFIG = BASE / 'settings.ini'
 EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 DEFAULTS = {
-    'LiveScores': {'Enabled': 'true', 'Source': '', 'Division': '', 'Start': '', 'End': '',
+    'LiveScores': {'Enabled': 'true', 'Source': '', 'Division': '', 'Club': livescores.DEFAULT_CLUB,
+                   'ClubFirst': 'false', 'Start': '', 'End': '',
                    'Height': '80', 'FontSize': '32', 'Speed': '90', 'RefreshSeconds': '30', 'ShowCheckTime': 'false',
                    'TextColor': '#FFFFFF', 'BackgroundColor': '#6C3175'},
     'Slideshow': {'ImageFolder': 'Images', 'DisplaySeconds': '10', 'RandomOrder': 'false',
@@ -34,6 +35,9 @@ def read_config():
     conf = configparser.ConfigParser(interpolation=None)
     conf.read_dict(DEFAULTS)
     conf.read(CONFIG, encoding='utf-8-sig')
+    if conf.get('LiveScores', 'Source') == livescores.LEGACY_CLUB_SOURCE:
+        conf.set('LiveScores', 'Source', livescores.CLUB_SOURCE)
+        conf.set('LiveScores', 'Division', livescores.CLUB_LABEL)
     return conf
 
 
@@ -196,26 +200,36 @@ class Settings:
         self.division_box = ttk.Combobox(period, textvariable=self.division_choice,
                                          values=list(self.divisions), state='readonly')
         self.division_box.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(0,12))
-        self.division_box.bind('<<ComboboxSelected>>', lambda e: self.values[('LiveScores', 'Source')].set(self.divisions[self.division_choice.get()]))
+        self.division_box.bind('<<ComboboxSelected>>', self.select_division)
+        ttk.Label(period, text='Onze club').grid(row=2, column=0, sticky='w', pady=(0, 6))
+        self.values[('LiveScores', 'Club')] = tk.StringVar(value=conf.get('LiveScores', 'Club'))
+        self.club_box = ttk.Combobox(period, textvariable=self.values[('LiveScores', 'Club')],
+                                     values=livescores.CLUBS, state='readonly')
+        self.club_box.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(0, 8))
+        self.values[('LiveScores', 'ClubFirst')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ClubFirst'))
+        self.club_first_box = ttk.Checkbutton(period, text='Wedstrijden van onze club bovenaan',
+                                              variable=self.values[('LiveScores', 'ClubFirst')])
+        self.club_first_box.grid(row=4, column=0, columnspan=2, sticky='w', pady=(0, 12))
         first, last = week_dates()
         for column, key, label, default in ((0, 'Start', 'Van', first), (1, 'End', 'Tot en met', last)):
-            ttk.Label(period, text=label).grid(row=2, column=column, sticky='w', pady=(0,6))
+            ttk.Label(period, text=label).grid(row=5, column=column, sticky='w', pady=(0,6))
             var = tk.StringVar(value=conf.get('LiveScores', key) or default.strftime('%d/%m/%Y'))
             self.values[('LiveScores', key)] = var
-            DateField(period, var).grid(row=3, column=column, sticky='ew', padx=(0,8) if column==0 else (0,0), pady=(0,12))
-        ttk.Button(period, text='Vorige week', command=lambda: self.change_week(-7)).grid(row=4, column=0, sticky='ew', padx=(0,4), pady=3)
-        ttk.Button(period, text='Deze week', command=lambda: self.change_week(0)).grid(row=4, column=1, sticky='ew', padx=(4,0), pady=3)
-        ttk.Button(period, text='Volgende week', command=lambda: self.change_week(7)).grid(row=5, column=0, columnspan=2, sticky='ew', pady=3)
-        ttk.Button(period, text='Competities opnieuw laden', command=self.load_divisions).grid(row=6, column=0, columnspan=2, sticky='ew', pady=(8,0))
+            DateField(period, var).grid(row=6, column=column, sticky='ew', padx=(0,8) if column==0 else (0,0), pady=(0,12))
+        ttk.Button(period, text='Vorige week', command=lambda: self.change_week(-7)).grid(row=7, column=0, sticky='ew', padx=(0,4), pady=3)
+        ttk.Button(period, text='Deze week', command=lambda: self.change_week(0)).grid(row=7, column=1, sticky='ew', padx=(4,0), pady=3)
+        ttk.Button(period, text='Volgende week', command=lambda: self.change_week(7)).grid(row=8, column=0, columnspan=2, sticky='ew', pady=3)
+        ttk.Button(period, text='Competities opnieuw laden', command=self.load_divisions).grid(row=9, column=0, columnspan=2, sticky='ew', pady=(8,0))
         field(19, 'Balkhoogte bovenaan (px)', 'LiveScores', 'Height')
         field(20, 'Lettergrootte bovenaan', 'LiveScores', 'FontSize')
         field(21, 'Snelheid bovenaan (px/s)', 'LiveScores', 'Speed')
         field(22, 'Verversen om (seconden)', 'LiveScores', 'RefreshSeconds')
         self.values[('LiveScores', 'ShowCheckTime')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ShowCheckTime'))
         ttk.Checkbutton(panel, text='Tijdstip van controle op het scherm tonen', variable=self.values[('LiveScores', 'ShowCheckTime')]).grid(row=23, column=0, columnspan=3, sticky='w', pady=6)
-        self.live_status = tk.StringVar(value='Kies alle matchen van Apolloon Spurs of een bepaalde reeks en periode.')
+        self.live_status = tk.StringVar(value='Kies alle matchen van onze club of een bepaalde reeks en periode.')
         ttk.Label(panel, textvariable=self.live_status, wraplength=700).grid(row=24, column=0, columnspan=3, sticky='w')
         self.restore_divisions()
+        self.update_club_controls()
         self.division_queue = queue.Queue()
         self.root.after(150, self.load_divisions)
         buttons = ttk.Frame(panel)
@@ -223,6 +237,16 @@ class Settings:
         ttk.Button(buttons, text='Opslaan', command=self.save).pack(side='left', padx=5)
         ttk.Button(buttons, text='Opslaan en starten', command=self.start).pack(side='left', padx=5)
         ttk.Label(panel, text='Tijdens afspelen: F2 of Esc instellingen    F11 venster/volledig scherm').grid(row=26, column=0, columnspan=3, sticky='w', pady=(18, 0))
+
+    def select_division(self, event):
+        self.values[('LiveScores', 'Source')].set(self.divisions[self.division_choice.get()])
+        self.update_club_controls()
+
+    def update_club_controls(self):
+        if self.values[('LiveScores', 'Source')].get() == livescores.CLUB_SOURCE:
+            self.club_first_box.grid_remove()
+        else:
+            self.club_first_box.grid()
 
     def change_week(self, days):
         try:
@@ -284,6 +308,7 @@ class Settings:
         self.divisions = choices
         self.division_box.configure(values=list(choices))
         self.division_choice.set(selected)
+        self.update_club_controls()
 
     def poll_divisions(self):
         try:
@@ -302,7 +327,7 @@ class Settings:
             (BASE / 'competitions.json').write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding='utf-8')
         except OSError:
             pass
-        self.live_status.set('Kies alle matchen van Apolloon Spurs of een bepaalde reeks.')
+        self.live_status.set('Kies alle matchen van onze club of een bepaalde reeks.')
 
     def choose_folder(self, var):
         folder = filedialog.askdirectory(initialdir=str(path_from_setting(var.get())))
@@ -336,7 +361,9 @@ class Settings:
             if conf.getboolean('LiveScores', 'Enabled'):
                 source = conf.get('LiveScores', 'Source')
                 if not livescores.valid_source(source):
-                    raise ValueError('Kies alle matchen van Apolloon Spurs of een reeks uit de lijst.')
+                    raise ValueError('Kies alle matchen van onze club of een reeks uit de lijst.')
+                if conf.get('LiveScores', 'Club') not in livescores.CLUBS:
+                    raise ValueError('Kies een club uit de lijst.')
             dates = []
             for key in ('Start', 'End'):
                 value = conf.get('LiveScores', key).strip()
@@ -489,11 +516,13 @@ class Slideshow:
             self.live_refresh = max(15, conf.getfloat('LiveScores', 'RefreshSeconds'))
             self.live_show_check = conf.getboolean('LiveScores', 'ShowCheckTime')
             self.live_source = conf.get('LiveScores', 'Source')
+            self.live_club = conf.get('LiveScores', 'Club')
+            self.live_club_first = conf.getboolean('LiveScores', 'ClubFirst')
             self.live_start = conf.get('LiveScores', 'Start')
             self.live_end = conf.get('LiveScores', 'End')
             self.live_color = conf.get('LiveScores', 'TextColor')
             self.canvas.itemconfigure(self.live_bg, fill=conf.get('LiveScores', 'BackgroundColor'))
-            signature = (self.live_source, self.live_start, self.live_end)
+            signature = (self.live_source, self.live_start, self.live_end, self.live_club, self.live_club_first)
             if signature != self.live_signature:
                 self.live_generation += 1
                 self.live_signature = signature
@@ -592,15 +621,15 @@ class Slideshow:
         except ValueError:
             self.live_text = 'Ongeldige datum - gebruik DD/MM/JJJJ'
             return
-        signature = (self.live_source, start, end)
+        signature = (self.live_source, start, end, self.live_club, self.live_club_first)
         if getattr(self, 'live_date_signature', None) != signature:
             self.live_date_signature = signature
             self.live_text = 'Uitslagen laden.'
-        source, generation = self.live_source, self.live_generation
+        generation = self.live_generation
         self.live_busy = True
         def worker():
             try:
-                self.live_queue.put((generation, livescores.load_scores(source, start, end), None))
+                self.live_queue.put((generation, livescores.load_scores(*signature), None))
             except Exception as exc:
                 self.live_queue.put((generation, None, str(exc)))
         threading.Thread(target=worker, daemon=True).start()
