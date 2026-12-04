@@ -24,7 +24,10 @@ foreach ($_GET as $value) if (!is_string($value)) respond(['error' => 'Ongeldige
 @set_time_limit(150);
 try {
     if (($_GET['view'] ?? '') === 'ticker') {
-        $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null);
+        $directory = tickerClubDirectory('HBC Apolloon Spurs');
+        $calendar = tickerReadCache($directory . '/calendar-v3.json');
+        $reload = $calendar && time() - $calendar['fetchedAt'] >= 86400 && !is_file($directory . '/progress-v3.json');
+        $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null, reload: (bool)$reload);
         respond(['html' => !empty($data['loading']) ? viewEscape($data['warning']) : viewTicker($data['games']),
             'loading' => !empty($data['loading']), 'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 30,
             'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
@@ -76,16 +79,22 @@ try {
     try {
         $allClub = $source === 'club';
         $navigation = in_array($action, ['prev', 'next', 'current'], true);
+        $directory = tickerClubDirectory($club);
+        $reload = $action === 'apply' && ($_GET['previousClub'] ?? '') !== $club;
+        if ($allClub && $action === 'init') {
+            $cached = tickerReadCache($directory . '/calendar-v3.json');
+            $reload = $cached && time() - $cached['fetchedAt'] >= 86400;
+        }
         if ($allClub && $menuError !== null) {
             // Do not repeat a failed 20-second menu request within this response.
-            $cached = tickerReadCache(clubDataDirectory() . '/calendar-all-clubs-v2.json');
-            if ($cached && time() - $cached['fetchedAt'] < 86400) $navigation = true;
+            $cached = tickerReadCache($directory . '/calendar-v3.json');
+            if ($cached) { $navigation = true; $reload = false; }
             else {
-                $stage = tickerReadCache(clubDataDirectory() . '/calendar-progress-v1.json');
+                $stage = tickerReadCache($directory . '/progress-v3.json');
                 if (!$stage || time() - $stage['fetchedAt'] >= 1800) throw $menuError;
             }
         }
-        $data = $allClub ? tickerResult($from, $to, $club, $navigation, array_column($menu, 'source')) : competitionGames($source);
+        $data = $allClub ? tickerResult($from, $to, $club, $navigation, array_column($menu, 'source'), (bool)$reload) : competitionGames($source);
         if (!empty($data['loading'])) {
             respond($base + ['html' => '', 'count' => 0, 'loading' => true, 'retryAfter' => $data['retryAfter'], 'status' => $data['warning']], 202);
         }

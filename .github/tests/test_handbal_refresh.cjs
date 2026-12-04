@@ -10,7 +10,7 @@ module.exports = (async () => {
     const nodes = {}, timers = new Map(), requests = [], values = new Map();
     let responseOverride, nextTimer = 0;
     if (stored) values.set('handbal-live-refresh', JSON.stringify(stored));
-    for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds']) {
+    for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection']) {
       nodes[id] = { id, value: id === 'refresh-seconds' ? '30' : '', checked: true, disabled: id === 'source', options: [],
         childElementCount: 0, textContent: '',
         replaceChildren(...options) { this.options = options; this.value = options[0]?.value || ''; this.innerHTML = ''; },

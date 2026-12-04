@@ -5,7 +5,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../../programmas/handbal-live");
 async function run() {
  const ids = ["source", "start", "end", "club-first", "club", "club-setting", "club-status", "club-first-label", "status", "matches", "period",
-  "settings", "prev", "current", "next", "refresh", "auto-refresh", "refresh-seconds"];
+  "settings", "prev", "current", "next", "refresh", "auto-refresh", "refresh-seconds", "settings-status", "active-selection"];
  const elements = Object.fromEntries(ids.map(id => [id, {
   value: "", disabled: id === "source", checked: true, textContent: "", childElementCount: 0, options: [],
   replaceChildren() { this.innerHTML = ""; this.childElementCount = 0; },
@@ -23,7 +23,10 @@ async function run() {
   history: {replaceState: (_, __, url) => { address = url; }},
   URLSearchParams, AbortSignal, Error,
   clearTimeout() {}, setTimeout(callback) { timer = callback; },
-  async fetch(url) { requested = url; return {ok, text: async () => JSON.stringify(payload)}; }
+  async fetch(url) {
+   if (url === "club-preference.php") return {ok: true, text: async () => JSON.stringify({status: "Bewaard"})};
+   requested = url; return {ok, text: async () => JSON.stringify(payload)};
+  }
  });
  vm.runInContext(fs.readFileSync(path.join(root, "index.js"), "utf8"), context);
  await new Promise(resolve => setImmediate(resolve));
@@ -47,7 +50,7 @@ async function run() {
  elements.source.value = "club";
  payload = {...payload, query: "source=club&club=Aalst&from=2026-11-23&to=2026-11-29&clubFirst=1",
   from: "23/11/2026", html: "<article>Apolloon home and away</article>", error: undefined}; ok = true;
- await vm.runInContext('refresh("")', context);
+ await vm.runInContext('refresh("apply", true)', context);
  assert.equal(new URL(requested, "http://localhost").searchParams.get("source"), "club", "Club selection sent to server");
  assert.equal(new URL(requested, "http://localhost").searchParams.get("club"), "Aalst", "Chosen club sent to server");
  assert.equal(new URL(address, "http://localhost").searchParams.get("source"), "club", "Club selection retained in shareable URL");

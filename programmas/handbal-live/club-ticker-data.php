@@ -14,7 +14,7 @@ function tickerSources(array $node, array &$sources, bool $inside = false): void
 }
 
 /** All phases are present in the public Next.js payload, including youth groups. */
-function tickerCollectGames(array $node, array &$games, int &$recognised): void {
+function tickerCollectGames(array $node, array &$games, int &$recognised, ?string $club = null, ?array &$clubs = null): void {
     if (is_array($node['team1'] ?? null) && is_array($node['team2'] ?? null)
         && preg_match('/^[1-9][0-9]{0,11}$/D', (string)($node['id'] ?? ''))
         && is_string($node['start_date'] ?? null)) {
@@ -24,15 +24,19 @@ function tickerCollectGames(array $node, array &$games, int &$recognised): void 
         $home = $node['team1']['full_name'] ?? $node['team1']['name'] ?? '';
         $away = $node['team2']['full_name'] ?? $node['team2']['name'] ?? '';
         if (!is_string($home) || !is_string($away) || $home === '' || $away === '') return;
+        $homeClub = ($node['team1']['country']['name'] ?? 'be') === 'be' ? clubName($home) : '';
+        $awayClub = ($node['team2']['country']['name'] ?? 'be') === 'be' ? clubName($away) : '';
+        if ($clubs !== null) foreach ([$homeClub, $awayClub] as $name) if ($name !== '') $clubs[$name] = true;
+        // Discard other clubs immediately, before accumulating any match data.
+        if ($club !== null && $homeClub !== $club && $awayClub !== $club) return;
         $id = (string)$node['id'];
         $games[$id] = ['id' => $id, 'home' => $home, 'away' => $away,
-            'homeClub' => ($node['team1']['country']['name'] ?? 'be') === 'be' ? clubName($home) : '',
-            'awayClub' => ($node['team2']['country']['name'] ?? 'be') === 'be' ? clubName($away) : '',
+            'homeClub' => $homeClub, 'awayClub' => $awayClub,
             'date' => $date, 'time' => !empty($node['time_unknown']) ? '' : substr($node['start_date'], 11, 5),
             'score' => scoreValue($node), 'cancelled' => !empty($node['cancelled'])];
         return;
     }
-    foreach ($node as $child) if (is_array($child)) tickerCollectGames($child, $games, $recognised);
+    foreach ($node as $child) if (is_array($child)) tickerCollectGames($child, $games, $recognised, $club, $clubs);
 }
 
 function tickerDate(string $value): ?DateTimeImmutable {
@@ -91,29 +95,35 @@ function tickerReadCache(string $path): ?array {
     } finally { fclose($file); }
 }
 
-/** Keep each request below hosting time/memory limits, retaining only four HTML pages. */
-function tickerCalendar(bool $navigation = false, array $knownSources = [], ?callable $fetchPages = null): array {
-    $directory = clubDataDirectory();
+function tickerClubDirectory(string $club): string {
+    return clubDataDirectory() . '/club-' . hash('sha256', $club);
+}
+
+/** Scan on club changes; retain only that club's season and at most four source pages. */
+function tickerCalendar(bool $navigation = false, array $knownSources = [], ?callable $fetchPages = null,
+    string $club = 'HBC Apolloon Spurs', bool $reload = false): array {
+    $directory = tickerClubDirectory($club);
     if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
         throw new RuntimeException('De hosting kan de tickercache niet aanmaken.', 503);
     }
-    $path = $directory . '/calendar-all-clubs-v2.json';
-    $stagePath = $directory . '/calendar-progress-v1.json';
+    $path = $directory . '/calendar-v3.json';
+    $stagePath = $directory . '/progress-v3.json';
     $cache = tickerReadCache($path);
-    // With a usable saved season, week buttons never start a network scan.
-    if ($cache && time() - $cache['fetchedAt'] < ($navigation ? 86400 : 900)) return $cache;
-    $usable = $cache && time() - $cache['fetchedAt'] < 86400 ? $cache : null;
+    // Neither week navigation nor periodic score updates restart a finished scan.
+    if ($cache && ($navigation || (!$reload && !is_file($stagePath)))) return $cache;
+    $usable = $cache;
     $lock = @fopen($directory . '/calendar.lock', 'c');
     if (!$lock) throw new RuntimeException('De hosting kan de tickercache niet openen.', 503);
     try {
         if (!flock($lock, LOCK_EX | LOCK_NB)) {
-            return tickerCalendarProgress($usable, 0, 0);
+            return tickerCalendarProgress(0, 0);
         }
         $latest = tickerReadCache($path);
-        if ($latest && time() - $latest['fetchedAt'] < 900) return $latest;
+        if ($latest && !$reload && !is_file($stagePath)) return $latest;
         try {
             $stage = tickerReadCache($stagePath);
             if (!$stage || time() - $stage['fetchedAt'] >= 1800
+                || ($stage['club'] ?? null) !== $club || !is_array($stage['clubs'] ?? null)
                 || !is_array($stage['sources'] ?? null) || !is_int($stage['next'] ?? null)) {
                 $sources = [];
                 foreach ($knownSources as $source) {
@@ -125,11 +135,11 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
                     }
                 }
                 if (!$sources) throw new RuntimeException('De competitielijst kon niet worden gelezen.', 502);
-                $stage = ['sources' => array_keys($sources), 'next' => 0, 'games' => [],
+                $stage = ['club' => $club, 'clubs' => [], 'sources' => array_keys($sources), 'next' => 0, 'games' => [],
                     'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
                 tickerWriteCalendar($stagePath, $stage);
                 // Menu retrieval and division retrieval use separate requests.
-                return tickerCalendarProgress($usable, 0, count($sources));
+                return tickerCalendarProgress(0, count($sources));
             }
             $batch = array_slice($stage['sources'], $stage['next'], 4);
             $fetch = $fetchPages ?? 'tickerFetchPages';
@@ -138,22 +148,22 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
                 $body = $pages[$index] ?? null;
                 if (!is_string($body)) throw new RuntimeException('Niet alle Clubee-reeksen konden worden opgehaald.', 502);
                 $recognised = 0;
-                foreach (clubeePageValues($body) as $node) tickerCollectGames($node, $stage['games'], $recognised);
+                foreach (clubeePageValues($body) as $node) tickerCollectGames($node, $stage['games'], $recognised, $club, $stage['clubs']);
                 if (!$recognised) throw new RuntimeException('Een Clubee-reeks bevat geen herkenbare wedstrijden; de clubkalender is niet volledig gecontroleerd.', 502);
                 unset($pages[$index]);
             }
             $stage['next'] += count($batch);
             if ($stage['next'] < count($stage['sources'])) {
                 tickerWriteCalendar($stagePath, $stage);
-                return tickerCalendarProgress($usable, $stage['next'], count($stage['sources']));
+                return tickerCalendarProgress($stage['next'], count($stage['sources']));
             }
             $games = array_values($stage['games']);
             usort($games, fn($a, $b) => strcmp($a['date'] . $a['time'] . $a['id'], $b['date'] . $b['time'] . $b['id']));
-            $result = ['games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+            $result = ['club' => $club, 'games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
             tickerWriteCalendar($path, $result);
             @unlink($stagePath);
-            $clubs = array_values(array_unique(array_filter(array_merge(array_column($games, 'homeClub'), array_column($games, 'awayClub')))));
-            @file_put_contents($directory . '/clubs-v1.json', json_encode($clubs, JSON_UNESCAPED_UNICODE), LOCK_EX);
+            $clubs = array_values(array_unique(array_merge(clubDirectory(), array_keys($stage['clubs']))));
+            @file_put_contents(clubDataDirectory() . '/clubs-v1.json', json_encode($clubs, JSON_UNESCAPED_UNICODE), LOCK_EX);
             return $result;
         } catch (RuntimeException $error) {
             if (!$usable) throw $error;
@@ -169,14 +179,8 @@ function tickerWriteCalendar(string $path, array $value): void {
     }
 }
 
-function tickerCalendarProgress(?array $cache, int $done, int $total): array {
+function tickerCalendarProgress(int $done, int $total): array {
     $progress = $total ? ' (' . $done . '/' . $total . ' reeksen)' : '';
-    if ($cache !== null) {
-        $cache['warning'] = 'Clubkalender wordt vernieuwd' . $progress . '; de laatste volledige wedstrijdlijst wordt getoond.';
-        $cache['refreshing'] = true;
-        $cache['retryAfter'] = 1;
-        return $cache;
-    }
     return ['games' => [], 'loading' => true, 'retryAfter' => 1,
         'warning' => 'Clubkalender laden' . $progress . '. Even geduld.',
         'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
@@ -213,7 +217,7 @@ function tickerSaveLiveGames(string $path, array $updates): bool {
     } finally { flock($file, LOCK_UN); fclose($file); }
 }
 
-function tickerResult(?string $start = null, ?string $end = null, string $club = 'HBC Apolloon Spurs', bool $navigation = false, array $knownSources = []): array {
+function tickerResult(?string $start = null, ?string $end = null, string $club = 'HBC Apolloon Spurs', bool $navigation = false, array $knownSources = [], bool $reload = false): array {
     $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels'));
     // Start on the most recent Wednesday, including today when it is Wednesday.
     $wednesday = $today->modify('-' . (((int)$today->format('N') + 4) % 7) . ' days');
@@ -224,10 +228,10 @@ function tickerResult(?string $start = null, ?string $end = null, string $club =
         throw new RuntimeException('Kies start en end als JJJJ-MM-DD, met een oplopende periode van maximaal een jaar.', 400);
     }
     @set_time_limit(150);
-    $calendar = tickerCalendar($navigation, $knownSources);
+    $calendar = tickerCalendar($navigation, $knownSources, null, $club, $reload);
     if (!empty($calendar['loading'])) return $calendar + ['start' => $start, 'end' => $end, 'stale' => false];
     $games = array_values(array_filter($calendar['games'], fn($g) => $g['date'] >= $start && $g['date'] <= $end && clubHasGame($g, $club)));
-    $livePath = clubDataDirectory() . '/live-scores-v1.json';
+    $livePath = tickerClubDirectory($club) . '/live-scores-v1.json';
     $live = tickerReadCache($livePath);
     $knownCheckedAt = $calendar['checkedAt'];
     foreach ($games as &$game) {

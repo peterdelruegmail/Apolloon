@@ -19,7 +19,7 @@ module.exports = (async () => {
       }
       get innerHTML() { return this.html; }
     }
-    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds'];
+    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection'];
     ids.forEach(id => elements.set(id, new Element(id)));
     elements.get('refresh-seconds').value = '30';
     elements.get('source').disabled = true;
@@ -58,17 +58,20 @@ module.exports = (async () => {
   assert.equal(first.get('club').options.length, 3);
   first.get('club').value = 'Aalst';
   await first.get('club').onchange();
+  assert.equal(first.calls.length, 1, 'Changing the dropdown is only a draft');
+  await first.get('settings').onsubmit({ preventDefault() {} });
   await settle();
-  assert.equal(first.calls[1].url, 'club-preference.php');
-  assert.deepEqual(JSON.parse(first.calls[1].options.body), { club: 'Aalst' });
-  assert.equal(new URLSearchParams(first.calls[2].url.split('?')[1]).get('club'), 'Aalst');
+  assert.equal(new URLSearchParams(first.calls[1].url.split('?')[1]).get('club'), 'Aalst');
+  assert.equal(new URLSearchParams(first.calls[1].url.split('?')[1]).get('action'), 'apply');
+  assert.equal(first.calls[2].url, 'club-preference.php');
+  assert.deepEqual(JSON.parse(first.calls[2].options.body), { club: 'Aalst' });
   assert.equal(first.get('matches').innerHTML, '<article>Wedstrijd</article>');
   assert.equal(first.timers.size, 1, 'Poll the selected club');
   assert.equal(first.get('club-first-label').textContent, 'Aalst bovenaan');
   first.get('club').value = '';
   await first.get('club').onchange();
-  assert.equal(first.timers.size, 0);
-  assert.equal(first.get('matches').childElementCount, 0, 'Clear old club matches when deselected');
+  assert.equal(first.timers.size, 1, 'The applied club remains active while drafting');
+  assert.equal(first.get('matches').childElementCount, 1, 'Keep the applied club visible until a new selection is applied');
   assert.equal(first.calls.length, 3, 'Deselecting must not fetch matches');
 
   const returning = browser('HBC Apolloon Spurs');
@@ -79,6 +82,7 @@ module.exports = (async () => {
   await settle();
   unavailable.get('club').value = 'Aalst';
   await unavailable.get('club').onchange();
+  await unavailable.get('settings').onsubmit({ preventDefault() {} });
   await settle();
   assert.match(unavailable.get('club-status').textContent, /niet bewaard/);
   assert.equal(unavailable.get('matches').innerHTML, '<article>Wedstrijd</article>', 'Storage failure must not block matches');

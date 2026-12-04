@@ -27,11 +27,15 @@ opgehaald. Je hoeft geen competitielink meer te kennen. De lijst is ingedeeld
 in nationale, VHV- en LFH-groepen. Clubee bepaalt het standaardseizoen.
 Een bezoeker kiest de competitie, datums en wedstrijd.
 Bij 'Alle matchen van onze club' verschijnt een dropdown met clubnamen zonder
-reeks of leeftijd. Kies een club om alle wedstrijden van die club te laden,
+reeks of leeftijd. Kies een club en klik op Toepassen om de wedstrijden te laden,
 inclusief jeugd, reserves en beker, thuis en uit. Zonder clubkeuze worden geen
 wedstrijdkalenders geladen of automatisch ververst. Een eerder bewaarde keuze
 wordt bij een volgend bezoek automatisch gebruikt. De sorteerschakelaar zet
 de gekozen club bovenaan bij een gewone competitie.
+Een keuze in de dropdown of een gewijzigde datum is eerst een voorstel.
+Pas Toepassen activeert de instellingen en bewaart een gewijzigde clubvoorkeur.
+Tot dan blijven de bestaande wedstrijden, weekknoppen en automatische updates
+de eerder toegepaste selectie volgen. De actieve club staat bij de wedstrijden.
 
 De clubvoorkeur wordt per bezoeker op de server bewaard, maximaal een jaar.
 Een noodzakelijke HttpOnly/SameSite-cookie bevat alleen een willekeurig nummer.
@@ -61,17 +65,21 @@ De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
 aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
 werken. Een al gevraagde kalenderscan wordt wel in kleine stappen voltooid.
 
-De weekknoppen filteren de opgeslagen clubkalender zonder opnieuw alle reeksen
-of live scores op te halen. Bij 'Nu verversen' of een automatische update wordt
-een kalender ouder dan 15 minuten in stappen van maximaal vier reeksen vernieuwd.
-De laatste volledige kalender blijft ondertussen zichtbaar. Zonder bruikbare
-cache verschijnt de voortgang totdat alle reeksen verwerkt zijn. De cache wordt
-maximaal een dag als volledige terugval gebruikt. PHP houdt geen 57 HTML-pagina's
-meer tegelijk in het geheugen. Voor een blijvende private cache kan de hosting
+Na Toepassen van een andere club worden de reeksen doorzocht, zoals voorheen
+voor Apolloon. Alleen de wedstrijden van de gekozen club worden bijgehouden:
+andere wedstrijden worden tijdens het inlezen meteen weggefilterd. Iedere club
+heeft een eigen kalender- en live-scorecache. De bronpagina's worden nog steeds
+in kleine groepen verwerkt om de geheugen- en tijdslimieten te respecteren.
+De weekknoppen gebruiken daarna die clubkalender zonder nieuwe volledige scan.
+'Nu verversen' en automatische updates controleren alleen relevante live scores.
+Ook na 15 minuten wordt geen nieuwe volledige scan gestart. Bij opnieuw openen
+van de pagina kan een kalender ouder dan een dag wel opnieuw worden geladen.
+Zonder bruikbare cache verschijnt de voortgang totdat alle reeksen verwerkt zijn.
+Voor een blijvende private cache kan de hosting
 HANDBAL_LIVE_CACHE_DIR instellen op een schrijfbare map buiten de publieke site.
 De actuele scores worden na het laden alleen voor de relevante wedstrijden
-van vandaag gecontroleerd. De losse scorepagina en ticker behouden hun eigen
-verversgedrag.
+van vandaag gecontroleerd. De losse scorepagina behoudt haar verversgedrag;
+de Apolloon-ticker gebruikt de eigen Apolloon-kalender en vernieuwt die dagelijks.
 De URL onthoudt de gekozen instellingen en wedstrijd en kan worden gedeeld.
 
 APARTE SCOREPAGINA

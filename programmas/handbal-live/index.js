@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", pendingCalendar = false, calendarRetryAfter = 1, retryAction = "";
+let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", pendingCalendar = false, calendarRetryAfter = 1, retryAction = "", retryQuery = "", appliedForm = "";
 const refreshPreferenceKey = "handbal-live-refresh";
 function refreshSeconds() {
   const value = Number($("refresh-seconds").value);
@@ -19,7 +19,8 @@ function scheduleRefresh() {
   clearTimeout(timer); timer = undefined;
   if (busy || (!pendingCalendar && !$("auto-refresh").checked)) return;
   // No calendar requests or polling until a club has been selected.
-  if ($("source").disabled || $("source").value !== "club" || $("club").value) {
+  const active = new URLSearchParams(activeQuery);
+  if (!activeQuery || active.get("source") !== "club" || active.get("club")) {
     timer = setTimeout(() => {
       timer = undefined;
       if (pendingCalendar || $("auto-refresh").checked) return refresh(retryAction || ($("source").disabled ? "init" : ""));
@@ -56,24 +57,51 @@ $("refresh-seconds").onchange = changeRefreshPreference;
 function updateClubControls() {
   $("club-setting").hidden = $("source").value !== "club";
   $("club").required = !$("club-setting").hidden;
-  $("club-first-label").textContent = ($("club").value || "Onze club") + " bovenaan";
+  $("club-first-label").textContent = (new URLSearchParams(activeQuery).get("club") || "Onze club") + " bovenaan";
   $("club-first").disabled = busy || !$("club").value;
 }
-async function refresh(action = "") {
+function formQuery() {
+  return new URLSearchParams({ source: $("source").value, club: $("club").value,
+    from: $("start").value, to: $("end").value, clubFirst: $("club-first").checked ? "1" : "0" });
+}
+function hasDraft() { return appliedForm !== "" && formQuery().toString() !== appliedForm; }
+function showDraft() {
+  updateClubControls();
+  $("settings-status").textContent = hasDraft() ? "Klik op Toepassen om je gewijzigde keuze te gebruiken." : "";
+}
+async function saveClubPreference(club) {
+  try {
+    const response = await fetch("club-preference.php", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ club }),
+      signal: AbortSignal.timeout(10000) });
+    const data = await responseJson(response);
+    if (!response.ok || data.error) throw Error(data.error || "Je clubkeuze kon niet worden bewaard.");
+    $("club-status").textContent = data.status;
+  } catch (error) { $("club-status").textContent = "Je keuze geldt nu, maar is niet bewaard. " + error.message; }
+}
+async function refresh(action = "", explicit = false) {
   if (busy) return;
+  if (action === "apply" && (explicit || !retryQuery) && $("source").value === "club" && !$("club").value) {
+    $("settings-status").textContent = "Kies je club en klik op Toepassen.";
+    return;
+  }
+  const preserveDraft = action !== "init" && (action !== "apply" || (!explicit && retryQuery !== "")) && hasDraft();
+  const previousClub = new URLSearchParams(activeQuery).get("club") || "";
+  let query;
+  if (!explicit && retryQuery && action === retryAction) query = new URLSearchParams(retryQuery);
+  else if (action === "init") query = new URLSearchParams(location.search);
+  else if (action === "apply") { query = formQuery(); query.set("previousClub", previousClub); }
+  else query = new URLSearchParams(activeQuery || location.search);
+  query.delete("view");
+  query.set("action", action);
   busy = true; clearTimeout(timer);
   retryAction = action;
+  retryQuery = query.toString();
   pendingCalendar = false; lastErrorText = "";
   if (["prev", "current", "next"].includes(action)) $("matches").replaceChildren();
   const sourceUnavailable = $("source").disabled;
   setBusyControls(true);
   $("status").textContent = action === "init" ? "Keuzelijsten laden." : "Wedstrijden ophalen.";
-  const query = action === "init" ? new URLSearchParams(location.search) : new URLSearchParams({
-    source: $("source").value, from: $("start").value, to: $("end").value,
-    club: $("club").value, clubFirst: $("club-first").checked ? "1" : "0"
-  });
-  query.delete("view");
-  query.set("action", action);
   try {
     const response = await fetch("view.php?" + query, { cache: "no-store", signal: AbortSignal.timeout(35000) });
     const data = await responseJson(response);
@@ -82,18 +110,28 @@ async function refresh(action = "") {
     }
     if (data.query) {
       retryAction = "";
+      retryQuery = "";
       activeQuery = data.query;
       if (data.options !== null) $("source").innerHTML = data.options;
       if (Array.isArray(data.clubs)) {
         $("club").replaceChildren(new Option("Kies je club", ""), ...data.clubs.map(name => new Option(name, name)));
       }
-      $("club").value = data.club;
+      const active = new URLSearchParams(data.query);
+      appliedForm = new URLSearchParams({ source: active.get("source"), club: data.club,
+        from: data.from, to: data.to, clubFirst: active.get("clubFirst") !== "0" ? "1" : "0" }).toString();
+      if (!preserveDraft) {
+        $("club").value = data.club;
+        $("source").value = new URLSearchParams(data.query).get("source");
+        $("start").value = data.from; $("end").value = data.to;
+        $("club-first").checked = new URLSearchParams(data.query).get("clubFirst") !== "0";
+      }
       $("source").disabled = false;
-      $("start").value = data.from; $("end").value = data.to;
-      $("club-first").checked = new URLSearchParams(data.query).get("clubFirst") !== "0";
       $("period").textContent = data.period;
+      $("active-selection").textContent = active.get("source") === "club"
+        ? (data.club ? "Actieve club: " + data.club : "Er is nog geen club toegepast.") : "Actief: gekozen competitie";
       history.replaceState(null, "", "?" + data.query);
       if (checkedQuery !== activeQuery) $("matches").replaceChildren();
+      if (action === "apply" && data.club && data.club !== previousClub) await saveClubPreference(data.club);
     }
     if (!response.ok || data.error) throw Error(data.error || "Clubee kon niet worden opgehaald.");
     pendingCalendar = data.loading === true || data.refreshing === true;
@@ -112,34 +150,14 @@ async function refresh(action = "") {
     setBusyControls(false);
     $("source").disabled = sourceUnavailable && !activeQuery;
     $("club").disabled = $("club").options.length <= 1;
-    updateClubControls();
+    showDraft();
     scheduleRefresh();
   }
 }
-$("settings").onsubmit = event => { event.preventDefault(); refresh(); };
-for (const action of ["prev", "current", "next"]) $(action).onclick = () => refresh(action);
-$("source").onchange = () => { $("matches").replaceChildren(); updateClubControls(); refresh(); };
-$("club").onchange = async () => {
-  clearTimeout(timer);
-  pendingCalendar = false;
-  $("matches").replaceChildren();
-  updateClubControls();
-  const club = $("club").value;
-  if (!club) { $("status").textContent = "Kies je club om de wedstrijden op te halen."; return; }
-  busy = true;
-  setBusyControls(true);
-  $("status").textContent = "Clubkeuze bewaren.";
-  try {
-    const response = await fetch("club-preference.php", { method: "POST",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ club }),
-      signal: AbortSignal.timeout(10000) });
-    const data = await responseJson(response);
-    if (!response.ok || data.error) throw Error(data.error || "Je clubkeuze kon niet worden bewaard.");
-    $("club-status").textContent = data.status;
-  } catch (error) { $("club-status").textContent = "Je keuze geldt nu, maar is niet bewaard. " + error.message; }
-  finally { busy = false; refresh(); }
-};
-$("club-first").onchange = () => refresh();
+$("settings").onsubmit = event => { event.preventDefault(); return refresh("apply", true); };
+for (const action of ["prev", "current", "next"]) $(action).onclick = () => refresh(action, true);
+for (const id of ["source", "club", "start", "end", "club-first"]) $(id).onchange = showDraft;
+for (const id of ["start", "end"]) $(id).oninput = showDraft;
 $("refresh").onclick = () => refresh(retryAction || ($("source").disabled ? "init" : ""));
 refresh("init");
 
@@ -156,7 +174,7 @@ if (document.modelContext?.registerTool) {
         if (busy || !input || ["source", "from", "to"].some(key => typeof input[key] !== "string")) throw Error("Ongeldige invoer of ophalen bezig.");
         $("source").value = input.source; $("start").value = input.from; $("end").value = input.to;
         if (typeof input.club === "string") $("club").value = input.club;
-        const result = await refresh();
+        const result = await refresh("apply", true);
         if (!result) throw Error($("status").textContent);
         return result;
       }

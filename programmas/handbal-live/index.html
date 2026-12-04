@@ -42,12 +42,15 @@
                     <div class="week"><button type="button" id="prev">Vorige</button><button type="button"
                             id="next">Volgende</button><button type="button" id="current">Huidige</button></div><button
                         class="primary">Toepassen</button>
+                    <p id="settings-status" class="muted" role="status"></p>
                 </form>
                 <p class="muted">Kies Alle matchen van onze club en selecteer je club voor alle ploegen, thuis en uit.
-                    De wedstrijden worden pas na je clubkeuze geladen. Je volgt het seizoen dat Clubee standaard toont.</p>
+                    Klik op Toepassen om je keuze te gebruiken. Bij een andere club worden alle clubwedstrijden opgehaald.
+                    Je volgt het seizoen dat Clubee standaard toont.</p>
             </section>
             <section aria-label="Wedstrijden">
                 <h2>Wedstrijden</h2>
+                <p id="active-selection" class="muted"></p>
                 <div id="period"></div><label class="sort-toggle"><input type="checkbox" id="club-first" checked>
                     <span id="club-first-label">Onze club bovenaan</span></label>
                 <div id="matches"></div>
@@ -57,7 +60,7 @@
         <p class="note">Met automatisch verversen ingeschakeld haalt deze pagina de stand op met het gekozen interval. Nieuwe scores verschijnen
             wanneer Clubee ze registreert. Een beschikbare score kan ook een einduitslag zijn.</p>
     </main>
-    <script src="index.js?v=3" defer></script>
+    <script src="index.js?v=4" defer></script>
 </body>
 
 </html>
