@@ -300,3 +300,7 @@ h2 {
     padding: 0;
     flex: none
 }
+
+#competition-ranking:not(:empty) {
+    margin-inline-start: 16px
+}
