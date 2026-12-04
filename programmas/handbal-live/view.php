@@ -12,7 +12,7 @@ register_shutdown_function(static function () use (&$jsonReserve, $jsonBufferLev
     while (ob_get_level() > $jsonBufferLevel) ob_end_clean();
     http_response_code(503);
     header('Content-Type: application/json; charset=utf-8');
-    echo '{"error":"De server kon de aanvraag niet voltooien. Probeer opnieuw; de kalenderscan wordt in kleine stappen uitgevoerd."}';
+    echo '{"error":"De server kon de clubkalender niet volledig ophalen. Probeer opnieuw."}';
 });
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -26,10 +26,9 @@ try {
     if (($_GET['view'] ?? '') === 'ticker') {
         $directory = tickerClubDirectory('HBC Apolloon Spurs');
         $calendar = tickerReadCache($directory . '/calendar-v3.json');
-        $reload = $calendar && time() - $calendar['fetchedAt'] >= 86400 && !is_file($directory . '/progress-v3.json');
+        $reload = $calendar && time() - $calendar['fetchedAt'] >= 86400;
         $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null, reload: (bool)$reload);
-        respond(['html' => !empty($data['loading']) ? viewEscape($data['warning']) : viewTicker($data['games']),
-            'loading' => !empty($data['loading']), 'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 60,
+        respond(['html' => viewTicker($data['games']),
             'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
             'checkedAt' => (new DateTimeImmutable($data['checkedAt']))->setTimezone(new DateTimeZone('Europe/Brussels'))->format('H:i:s')]);
     }
@@ -89,15 +88,9 @@ try {
             // Do not repeat a failed 20-second menu request within this response.
             $cached = tickerReadCache($directory . '/calendar-v3.json');
             if ($cached) { $navigation = true; $reload = false; }
-            else {
-                $stage = tickerReadCache($directory . '/progress-v3.json');
-                if (!$stage || time() - $stage['fetchedAt'] >= 1800) throw $menuError;
-            }
+            else throw $menuError;
         }
         $data = $allClub ? tickerResult($from, $to, $club, $navigation, array_column($menu, 'source'), (bool)$reload) : competitionGames($source);
-        if (!empty($data['loading'])) {
-            respond($base + ['html' => '', 'count' => 0, 'loading' => true, 'retryAfter' => $data['retryAfter'], 'status' => $data['warning']], 202);
-        }
         $games = viewSelectGames($data['games'], $from, $to, $clubFirst, $club);
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
         $urls = [];
@@ -124,8 +117,7 @@ try {
         if (!empty($data['warning'])) $status .= ' ' . $data['warning'];
         elseif (!empty($data['stale'])) $status .= ' De laatste succesvolle wedstrijdlijst wordt getoond.';
         if ($failures) $status .= ' ' . $failures . ' live-scorecontrole(s) mislukt; de score uit de wedstrijdlijst blijft staan.';
-        respond($base + ['html' => viewMatches($games), 'count' => count($games), 'status' => $status,
-            'refreshing' => !empty($data['refreshing']), 'retryAfter' => $data['retryAfter'] ?? 60]);
+        respond($base + ['html' => viewMatches($games), 'count' => count($games), 'status' => $status]);
     } catch (Throwable $error) {
         // Keep the last displayed results only when their filters still match.
         respond($base + ['error' => $error instanceof RuntimeException ? $error->getMessage() : 'De server kon de wedstrijden niet verwerken. Probeer opnieuw.'], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);

@@ -19,7 +19,7 @@ for ($i = 1; $i <= 9; $i++) $sources[] = 'https://www.clubee.com/handballbelgium
 $batches = [];
 $fetch = static function (array $urls) use (&$batches): array {
     $batches[] = count($urls);
-    verify(count($urls) <= 4, 'Each request must fetch at most four divisions');
+    verify(count($urls) <= 6, 'Only six source pages may be retained together');
     return array_map(static function (string $url): string {
         preg_match('/test-(\d+)v4/', $url, $match);
         $game = ['id' => $match[1], 'start_date' => '2026-11-24T18:00:00+00:00',
@@ -31,42 +31,31 @@ $fetch = static function (array $urls) use (&$batches): array {
 };
 $neverFetch = static function (): array { throw new RuntimeException('Navigation must not fetch upstream data'); };
 try {
-    $first = tickerCalendar(false, $sources, $fetch);
-    verify(!empty($first['loading']) && $batches === [], 'Cold start separates the menu from division requests');
-    verify(!is_file($path), 'Partial calendars must never be published as complete');
-    $second = tickerCalendar(false, [], $fetch);
-    verify(!empty($second['loading']) && str_contains($second['warning'], '4/9'), 'First batch retains progress');
-    verify(count(tickerReadCache($stagePath)['games']) === 4, 'Discard other clubs while scanning, including in the partial cache');
-    verify(!is_file($path), 'Four of nine divisions is not a complete calendar');
-    $third = tickerCalendar(false, [], $fetch);
-    verify(!empty($third['loading']) && str_contains($third['warning'], '8/9'), 'Second batch resumes without restarting');
-    $complete = tickerCalendar(false, [], $fetch);
-    verify(empty($complete['loading']) && count($complete['games']) === 9, 'Final batch publishes all games');
-    verify($batches === [4, 4, 1], 'Every division fetched exactly once');
-    verify(!is_file($stagePath), 'Completed progress is removed');
+    $complete = tickerCalendar(false, $sources, $fetch);
+    verify(count($complete['games']) === 9, 'One call must return the complete club season');
+    verify(!array_key_exists('loading', $complete) && !array_key_exists('retryAfter', $complete), 'No progress state or follow-up request');
+    verify($batches === [6, 3], 'All sources are fetched exactly once within the same request');
+    verify(!is_file($stagePath), 'No progress file is created');
     verify(!str_contains(file_get_contents($path), 'HC Overpelt'), 'Club cache must not contain unrelated matches');
 
     $other = tickerCalendar(false, array_slice($sources, 0, 1), $fetch, 'HC Overpelt', true);
-    verify(!empty($other['loading']), 'A club change starts its own scan');
-    verify(!is_file($otherDirectory . '/calendar-v3.json'), 'Another club cannot reuse Apolloon matches');
-    $other = tickerCalendar(false, [], $fetch, 'HC Overpelt');
-    verify(count($other['games']) === 1 && $other['games'][0]['homeClub'] === 'HC Overpelt', 'Only the other club is retained');
+    verify(count($other['games']) === 1 && $other['games'][0]['homeClub'] === 'HC Overpelt', 'A club change loads the other club completely in one call');
     verify(!str_contains(file_get_contents($otherDirectory . '/calendar-v3.json'), 'Apolloon'), 'Separate per-club storage');
-    tickerCalendar(false, array_slice($sources, 0, 1), $fetch, 'Flémalle');
-    $empty = tickerCalendar(false, [], $fetch, 'Flémalle');
-    verify(empty($empty['loading']) && $empty['games'] === [], 'A recognised season with no matches for the chosen club is valid');
+    $empty = tickerCalendar(false, array_slice($sources, 0, 1), $fetch, 'Flémalle');
+    verify($empty['games'] === [], 'A recognised season with no matches for the chosen club is valid');
 
-    // Reproduce expiry beyond the former five-minute TTL: next/previous week must stay local.
     $complete['fetchedAt'] = time() - 172800;
     tickerWriteCalendar($path, $complete);
     $before = file_get_contents($path);
     $started = microtime(true);
     $navigated = tickerCalendar(true, [], $neverFetch);
-    verify(count($navigated['games']) === 9, 'Expired soft cache still serves week navigation');
+    verify(count($navigated['games']) === 9, 'Old cache still serves week navigation');
     verify(microtime(true) - $started < 1, 'Week navigation must not wait for upstream');
     verify(file_get_contents($path) === $before && !is_file($stagePath), 'Navigation does not rebuild or overwrite the calendar');
+    // Leftover files from an older deployment cannot trigger another scan or expose partial data.
+    tickerWriteCalendar($stagePath, ['games' => [], 'fetchedAt' => time(), 'checkedAt' => gmdate('c')]);
     $polled = tickerCalendar(false, [], $neverFetch);
-    verify(count($polled['games']) === 9 && !is_file($stagePath), 'Periodic score refresh never restarts the full scan');
+    verify(count($polled['games']) === 9, 'Periodic score refresh ignores legacy progress files');
     $result = tickerResult('2026-11-23', '2026-11-29', 'HBC Apolloon Spurs', true);
     verify(count($result['games']) === 9, 'Week navigation filters cached club games');
     verify($result['checkedAt'] === $complete['checkedAt'], 'Cached calendar time is reported honestly');
@@ -78,28 +67,34 @@ try {
     $byId = array_column($result['games'], null, 'id');
     verify($byId[1]['score'] === '25 - 21' && $byId[2]['cancelled'], 'Week navigation keeps recent live scores and cancellations without network requests');
 
-    $renewing = tickerCalendar(false, $sources, $fetch, 'HBC Apolloon Spurs', true);
-    verify(!empty($renewing['loading']) && $renewing['games'] === [], 'Changing back to a cached club still reloads that club after Apply');
-    tickerCalendar(false, [], $fetch, 'HBC Apolloon Spurs', true);
-    verify(tickerReadCache($stagePath)['next'] === 4, 'Retrying the applied club resumes the existing scan');
-    $failed = tickerCalendar(false, [], static fn() => [null, null, null, null]);
-    verify(count($failed['games']) === 9 && isset($failed['warning']), 'Failed refresh retains the last complete calendar');
+    $fetchCalls = 0;
+    $failLate = static function (array $urls) use ($fetch, &$fetchCalls, $path, $before): array {
+        verify(file_get_contents($path) === $before, 'No partially scanned calendar may overwrite complete results');
+        return ++$fetchCalls === 2 ? array_fill(0, count($urls), null) : $fetch($urls);
+    };
+    $failed = tickerCalendar(false, $sources, $failLate, 'HBC Apolloon Spurs', true);
+    verify($fetchCalls === 2 && count($failed['games']) === 9 && isset($failed['warning']), 'Failure after six sources keeps the last complete calendar');
     verify(file_get_contents($path) === $before, 'Failure never corrupts the complete cache');
-    verify(tickerReadCache($stagePath)['next'] === 4, 'Failed batches keep their retry position');
+    $batches = [];
+    $renewed = tickerCalendar(false, $sources, $fetch, 'HBC Apolloon Spurs', true);
+    verify(count($renewed['games']) === 9 && $batches === [6, 3], 'A new club selection reloads all sources within one request');
 
     unlink($path);
     $lock = fopen($directory . '/calendar.lock', 'c');
     flock($lock, LOCK_EX);
-    $concurrent = tickerCalendar(false, [], $neverFetch);
-    verify(!empty($concurrent['loading']), 'Concurrent cold requests return progress without blocking');
-    flock($lock, LOCK_UN); fclose($lock);
     try {
-        tickerCalendar(false, [], static fn() => ['<html>not a calendar</html>']);
+        tickerCalendar(false, $sources, $neverFetch);
+        throw new RuntimeException('A concurrent cold request must not publish incomplete results');
+    } catch (RuntimeException $error) {
+        verify($error->getCode() === 503, 'A concurrent cold request returns an explicit error, never a progress response');
+    } finally { flock($lock, LOCK_UN); fclose($lock); }
+    try {
+        tickerCalendar(false, $sources, static fn() => ['<html>not a calendar</html>']);
         throw new RuntimeException('Unrecognised calendars must fail');
     } catch (RuntimeException $error) {
-        verify($error->getCode() === 502, 'Cold incomplete calendar must return an explicit upstream error');
+        verify($error->getCode() === 502 && !is_file($path), 'Cold incomplete calendar must return an explicit upstream error without a partial cache');
     }
-    echo "Per-club storage, Apply reload, fast weeks, score-only polling and outage checks passed.\n";
+    echo "Single-request loading, per-club cache, fast weeks and outage checks passed.\n";
 } finally {
     foreach ([$directory, $otherDirectory, $emptyDirectory] as $folder) {
         foreach (['calendar-v3.json', 'progress-v3.json', 'calendar.lock', 'live-scores-v1.json'] as $name) {

@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", pendingCalendar = false, calendarRetryAfter = 1, retryAction = "", retryQuery = "", appliedForm = "";
+let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", retryAction = "", retryQuery = "", appliedForm = "";
 const refreshPreferenceKey = "handbal-live-refresh";
 function refreshSeconds() {
   const value = Number($("refresh-seconds").value);
@@ -17,14 +17,14 @@ function showRefreshError() {
 }
 function scheduleRefresh() {
   clearTimeout(timer); timer = undefined;
-  if (busy || (!pendingCalendar && !$("auto-refresh").checked)) return;
+  if (busy || !$("auto-refresh").checked) return;
   // No calendar requests or polling until a club has been selected.
   const active = new URLSearchParams(activeQuery);
   if (!activeQuery || active.get("source") !== "club" || active.get("club")) {
     timer = setTimeout(() => {
       timer = undefined;
-      if (pendingCalendar || $("auto-refresh").checked) return refresh(retryAction || ($("source").disabled ? "init" : ""));
-    }, (pendingCalendar ? calendarRetryAfter : refreshSeconds()) * 1000);
+      if ($("auto-refresh").checked) return refresh(retryAction || ($("source").disabled ? "init" : ""));
+    }, refreshSeconds() * 1000);
   }
 }
 function changeRefreshPreference() {
@@ -97,13 +97,13 @@ async function refresh(action = "", explicit = false) {
   busy = true; clearTimeout(timer);
   retryAction = action;
   retryQuery = query.toString();
-  pendingCalendar = false; lastErrorText = "";
+  lastErrorText = "";
   if (["prev", "current", "next"].includes(action)) $("matches").replaceChildren();
   const sourceUnavailable = $("source").disabled;
   setBusyControls(true);
-  $("status").textContent = action === "init" ? "Keuzelijsten laden." : "Wedstrijden ophalen.";
+  $("status").textContent = "Wedstrijden ophalen. Even geduld.";
   try {
-    const response = await fetch("view.php?" + query, { cache: "no-store", signal: AbortSignal.timeout(35000) });
+    const response = await fetch("view.php?" + query, { cache: "no-store", signal: AbortSignal.timeout(145000) });
     const data = await responseJson(response);
     if (!data.error && (typeof data.query !== "string" || typeof data.html !== "string" || typeof data.status !== "string")) {
       throw Error("De server gaf een onvolledig antwoord.");
@@ -134,8 +134,6 @@ async function refresh(action = "", explicit = false) {
       if (action === "apply" && data.club && data.club !== previousClub) await saveClubPreference(data.club);
     }
     if (!response.ok || data.error) throw Error(data.error || "Clubee kon niet worden opgehaald.");
-    pendingCalendar = data.loading === true || data.refreshing === true;
-    calendarRetryAfter = Number.isFinite(data.retryAfter) ? Math.min(5, Math.max(1, data.retryAfter)) : 1;
     $("matches").innerHTML = data.html;
     checkedQuery = activeQuery;
     lastErrorText = "";

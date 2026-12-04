@@ -33,7 +33,7 @@ module.exports = (async () => {
       clearTimeout: id => timers.delete(id),
       fetch: async (url, options) => {
         requests.push({ url, options });
-        if (responseOverride) return responseOverride();
+        if (responseOverride) return responseOverride(url, options);
         return { ok: true, text: async () => JSON.stringify(payload) };
       },
     });
@@ -105,24 +105,27 @@ module.exports = (async () => {
   await request;
   assert.equal(first.timers.size, 0, 'Disabling during a request also prevents the next poll');
 
-  const loading = page({ enabled: false, seconds: 30 });
+  const oneLoad = page({ enabled: false, seconds: 60 });
   await settle();
-  loading.respond(() => ({ ok: true, text: async () => JSON.stringify({ ...loading.payload,
-    loading: true, retryAfter: 1, count: 0, html: '', status: 'Clubkalender laden (6/57 reeksen)...' }) }));
-  await vm.runInContext('refresh()', loading.context);
-  assert.equal([...loading.timers.values()][0].delay, 1000, 'Finish an explicitly requested cold calendar load even when periodic updates are off');
-  loading.respond(() => ({ ok: true, text: async () => JSON.stringify(loading.payload) }));
-  await loading.tick();
-  assert.equal(loading.nodes.matches.innerHTML, '<article>Aalst</article>');
-  assert.equal(loading.timers.size, 0, 'Once loaded, periodic updates remain off');
-  loading.respond(() => ({ ok: true, text: async () => JSON.stringify({ ...loading.payload,
-    refreshing: true, retryAfter: 1, status: 'Clubkalender wordt vernieuwd (4/57 reeksen).' }) }));
-  await vm.runInContext('refresh()', loading.context);
-  assert.equal(loading.nodes.matches.innerHTML, '<article>Aalst</article>', 'Keep complete cached matches visible while refreshing');
-  assert.equal([...loading.timers.values()][0].delay, 1000, 'Manual refresh finishes all batches when periodic updates are off');
-  loading.respond(() => ({ ok: false, status: 504, text: async () => '' }));
-  await loading.tick();
-  assert.equal(loading.timers.size, 0, 'An interrupted scan does not retry indefinitely when automatic updates are off');
+  const viewsBefore = oneLoad.requests.filter(request => request.url.startsWith('view.php?')).length;
+  let finishLoad;
+  oneLoad.respond(url => url === 'club-preference.php'
+    ? { ok: true, text: async () => JSON.stringify({ status: 'Club bewaard.' }) }
+    : new Promise(resolve => { finishLoad = resolve; }));
+  oneLoad.nodes.club.value = 'HBC Apolloon Spurs';
+  oneLoad.nodes.club.onchange();
+  const loadRequest = vm.runInContext('refresh("apply", true)', oneLoad.context);
+  await settle();
+  assert.equal(oneLoad.requests.filter(request => request.url.startsWith('view.php?')).length, viewsBefore + 1, 'Load all divisions through one view request');
+  assert.equal(oneLoad.nodes.status.textContent, 'Wedstrijden ophalen. Even geduld.', 'Show one stable loading message without division counters');
+  assert.equal(oneLoad.timers.size, 0, 'No follow-up timer while loading');
+  finishLoad({ ok: true, text: async () => JSON.stringify({ ...oneLoad.payload,
+    query: oneLoad.payload.query.replace('club=Aalst', 'club=HBC+Apolloon+Spurs'),
+    club: 'HBC Apolloon Spurs', html: '<article>Apolloon</article>' }) });
+  await loadRequest;
+  assert.equal(oneLoad.nodes.matches.innerHTML, '<article>Apolloon</article>');
+  assert.equal(oneLoad.requests.filter(request => request.url.startsWith('view.php?')).length, viewsBefore + 1, 'Complete the club scan without extra view requests');
+  assert.equal(oneLoad.timers.size, 0, 'No short progress polls after a completed load');
   const interruptedWeek = page();
   await settle();
   interruptedWeek.respond(() => ({ ok: false, status: 504, text: async () => '' }));
@@ -130,5 +133,5 @@ module.exports = (async () => {
   interruptedWeek.respond(() => ({ ok: true, text: async () => JSON.stringify(interruptedWeek.payload) }));
   await interruptedWeek.tick();
   assert.equal(new URLSearchParams(interruptedWeek.requests.at(-1).url.split('?')[1]).get('action'), 'next', 'Retry an interrupted week request instead of silently returning to the previous week');
-  console.log('Refresh on/off, intervals, saved settings, busy controls, incomplete JSON and staged loading: OK');
+  console.log('Refresh on/off, intervals, saved settings, busy controls, incomplete JSON and one-request loading: OK');
 })();

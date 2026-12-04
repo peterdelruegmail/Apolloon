@@ -63,18 +63,21 @@ Het vinkje voor 'Clubee - om de ... seconden' schakelt automatisch verversen
 aan of uit. Het interval is instelbaar van 30 tot 3600 seconden, standaard 60.
 De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
 aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
-werken. Een al gevraagde kalenderscan wordt wel in kleine stappen voltooid.
+werken. Een lopende ophaalaanvraag wordt wel voltooid.
 
 Na Toepassen van een andere club worden de reeksen doorzocht, zoals voorheen
 voor Apolloon. Alleen de wedstrijden van de gekozen club worden bijgehouden:
 andere wedstrijden worden tijdens het inlezen meteen weggefilterd. Iedere club
-heeft een eigen kalender- en live-scorecache. De bronpagina's worden nog steeds
-in kleine groepen verwerkt om de geheugen- en tijdslimieten te respecteren.
+heeft een eigen kalender- en live-scorecache. Alle reeksen worden binnen dezelfde
+aanvraag verwerkt; de browser toont alleen 'Wedstrijden ophalen. Even geduld.'
+en daarna de volledige lijst. Er zijn geen reekstellers of vervolgaanvragen meer.
+De server verwerkt intern maximaal zes bronpagina's tegelijk en geeft deze
+meteen vrij, zodat niet alle HTML-pagina's in het geheugen blijven staan.
 De weekknoppen gebruiken daarna die clubkalender zonder nieuwe volledige scan.
 'Nu verversen' en automatische updates controleren alleen relevante live scores.
 Ook na 15 minuten wordt geen nieuwe volledige scan gestart. Bij opnieuw openen
 van de pagina kan een kalender ouder dan een dag wel opnieuw worden geladen.
-Zonder bruikbare cache verschijnt de voortgang totdat alle reeksen verwerkt zijn.
+Zonder bruikbare cache wordt gewacht totdat alle reeksen verwerkt zijn.
 Voor een blijvende private cache kan de hosting
 HANDBAL_LIVE_CACHE_DIR instellen op een schrijfbare map buiten de publieke site.
 De actuele scores worden na het laden alleen voor de relevante wedstrijden
