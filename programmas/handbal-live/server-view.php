@@ -66,10 +66,7 @@ function viewMatches(array $games, bool $showRankings = false): string {
             . '</div><div class="match-teams">' . viewTeam($game, 'home')
             . '<div class="match-score">' . viewEscape($score) . '</div>'
             . viewTeam($game, 'away') . '</div><div class="match-links">';
-        foreach (['score.html?match=' => 'Open scorepagina', 'wedstrijdblad.html?match=' => 'Open wedstrijdblad',
-            'https://www.clubee.com/handballbelgium/games/' => 'Open op Clubee'] as $url => $label) {
-            $html .= '<a target="_blank" rel="noopener" href="' . $url . $id . '">' . $label . '</a>';
-        }
+        $html .= '<a target="_blank" rel="noopener" href="wedstrijdblad.html?match=' . $id . '">Open wedstrijdblad</a>';
         if ($showRankings) $html .= viewRankingLink($game['rankingUrl'] ?? null);
         $html .= '</div></article>';
     }

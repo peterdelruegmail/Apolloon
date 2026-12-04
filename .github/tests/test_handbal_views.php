@@ -81,7 +81,8 @@ $unsafe = array_replace($base, ['home' => '<script>alert(1)</script>', 'away' =>
 $html = viewMatches([$unsafe]);
 check(!str_contains($html, '<script>') && str_contains($html, '&lt;script&gt;'), 'Team names escaped');
 check(!str_contains($html, '<img'), 'Unsafe/unapproved logo URLs rejected');
-check(str_contains($html, 'score.html?match=123') && str_contains($html, 'wedstrijdblad.html?match=123'), 'Match links preserved');
+check(str_contains($html, 'wedstrijdblad.html?match=123'), 'Match sheet link preserved');
+check(!str_contains($html, 'score.html?match=') && !str_contains($html, '/handballbelgium/games/'), 'Score page and Clubee game links removed');
 check(viewMatches([array_replace($base, ['id' => 'javascript:alert(1)'])]) === '', 'Invalid match IDs not rendered');
 check(!str_contains(viewTicker([$unsafe]), '<script>'), 'Ticker team names escaped');
 check(str_contains(viewTicker([array_replace($base, ['cancelled' => true, 'notUpdated' => true])]),
