@@ -89,7 +89,17 @@ module.exports = (async () => {
   competition.nodes.end.value = '18/12/2026'; competition.nodes.end.onchange();
   await competition.apply();
   assert.equal(competition.nodes['club-first-setting'].hidden, false, 'Show club-first sorting for an applied competition');
+  assert.equal(competition.nodes['club-setting'].hidden, false, 'Keep the club selector visible in a competition');
+  assert.equal(competition.nodes.club.required, false, 'A club is optional in a competition');
+  competition.nodes.club.value = 'HBC Apolloon Spurs'; competition.nodes.club.onchange();
+  await competition.apply();
+  const competitionQuery = new URLSearchParams(competition.calls.at(-2).url.split('?')[1]);
+  assert.equal(competitionQuery.get('source'), 'https://www.clubee.com/handballbelgium/testv4');
+  assert.equal(competitionQuery.get('club'), 'HBC Apolloon Spurs');
+  assert.equal(competitionQuery.get('clubFirst'), '1');
+  assert.equal(competition.nodes['club-first-label'].textContent, 'HBC Apolloon Spurs bovenaan');
   competition.nodes.source.value = 'club'; competition.nodes.source.onchange();
+  assert.equal(competition.nodes.club.required, true, 'A club is required for the club-only view');
   assert.equal(competition.nodes['club-first-setting'].hidden, false, 'Keep sorting available until the club-only selection is applied');
   await competition.apply();
   assert.equal(competition.nodes['club-first-setting'].hidden, true, 'Hide sorting after applying all club matches');
