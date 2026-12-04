@@ -118,7 +118,7 @@ try {
         elseif (!empty($data['stale'])) $status .= ' De laatste succesvolle wedstrijdlijst wordt getoond.';
         if ($failures) $status .= ' ' . $failures . ' live-scorecontrole(s) mislukt; de score uit de wedstrijdlijst blijft staan.';
         $ranking = $allClub ? '' : viewRankingLink($data['rankingUrl'] ?? null);
-        respond($base + ['html' => ($ranking !== '' ? '<p>' . $ranking . '</p>' : '') . viewMatches($games, $allClub), 'count' => count($games), 'status' => $status]);
+        respond($base + ['rankingHtml' => $ranking, 'html' => viewMatches($games, $allClub), 'count' => count($games), 'status' => $status]);
     } catch (Throwable $error) {
         // Keep the last displayed results only when their filters still match.
         respond($base + ['error' => $error instanceof RuntimeException ? $error->getMessage() : 'De server kon de wedstrijden niet verwerken. Probeer opnieuw.'], in_array($error->getCode(), [400, 404, 502, 503], true) ? $error->getCode() : 502);

@@ -133,8 +133,10 @@ async function refresh(action = "", explicit = false) {
       }
       $("source").disabled = false;
       $("period").textContent = data.period;
+      const competitionName = Array.from($("source").options).find(option => option.value === active.get("source"))?.textContent || "Competitie";
       $("active-selection").textContent = active.get("source") === "club"
-        ? (data.club ? "Actieve club: " + data.club : "Er is nog geen club toegepast.") : "Actief: gekozen competitie";
+        ? (data.club ? "Actieve club: " + data.club : "Er is nog geen club toegepast.") : "Gekozen competitie " + competitionName;
+      $("competition-ranking").innerHTML = active.get("source") === "club" ? "" : (data.rankingHtml || "");
       history.replaceState(null, "", "?" + data.query);
       if (checkedQuery !== activeQuery) $("matches").replaceChildren();
       if (action === "apply" && data.club && data.club !== previousClub) await saveClubPreference(data.club);

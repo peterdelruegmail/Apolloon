@@ -19,7 +19,7 @@ module.exports = (async () => {
       }
       get innerHTML() { return this.html; }
     }
-    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-setting', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection'];
+    const ids = ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-setting', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection', 'competition-ranking'];
     ids.forEach(id => elements.set(id, new Element(id)));
     elements.get('refresh-seconds').value = '60';
     elements.get('source').disabled = true;

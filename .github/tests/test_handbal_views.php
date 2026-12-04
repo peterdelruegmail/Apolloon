@@ -143,7 +143,7 @@ check(competitionRankingFromHtml('<a href="/handballbelgium/standings-371073v4/l
 check(competitionRankingFromHtml('<a href="https://evil.example/handballbelgium/standings-371073v4/leagues/18702/seasons/220">Stand</a>') === null, 'Reject foreign ranking links');
 check(viewRankingLink('javascript:alert(1)') === '' && viewRankingLink(null) === '', 'Missing and unsafe ranking links omitted');
 $ranked = array_replace($base, ['rankingUrl' => $ranking]);
-check(!str_contains(viewMatches([$ranked]), 'Open ranking'), 'Competition cards do not repeat the top ranking');
+check(!str_contains(viewMatches([$ranked]), 'Open Ranking'), 'Competition cards do not repeat the top ranking');
 check(str_contains(viewMatches([$ranked], true), 'href="' . $ranking . '"'), 'Club cards link to their competition ranking');
 $rankGames = []; $recognised = 0;
 tickerCollectGames(['id' => 999, 'start_date' => '2026-11-24 12:00:00', 'team1' => ['name' => 'Aalst'],

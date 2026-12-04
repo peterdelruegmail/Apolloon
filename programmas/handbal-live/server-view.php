@@ -52,7 +52,7 @@ function viewTeam(array $game, string $side): string {
 }
 function viewRankingLink(?string $url): string {
     $url = $url === null ? null : competitionRankingUrl($url);
-    return $url === null ? '' : '<a target="_blank" rel="noopener" href="' . viewEscape($url) . '">Open ranking</a>';
+    return $url === null ? '' : '<a target="_blank" rel="noopener" href="' . viewEscape($url) . '">Open Ranking</a>';
 }
 function viewMatches(array $games, bool $showRankings = false): string {
     $html = '';
