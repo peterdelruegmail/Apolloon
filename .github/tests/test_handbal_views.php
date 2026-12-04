@@ -137,4 +137,17 @@ foreach ([viewMatches([$named]), viewTicker([$named])] as $markup) {
 }
 check($named['home'] === 'Apolloon & Spurs (M)', 'Source names remain intact');
 
+// Ranking navigation follows the upstream league and season, including other seasons.
+$ranking = 'https://www.clubee.com/handballbelgium/standings-371073v4/leagues/18702/seasons/220';
+check(competitionRankingFromHtml('<a href="/handballbelgium/standings-371073v4/leagues/18702/seasons/220">Stand</a>') === $ranking, 'Read public ranking navigation');
+check(competitionRankingFromHtml('<a href="https://evil.example/handballbelgium/standings-371073v4/leagues/18702/seasons/220">Stand</a>') === null, 'Reject foreign ranking links');
+check(viewRankingLink('javascript:alert(1)') === '' && viewRankingLink(null) === '', 'Missing and unsafe ranking links omitted');
+$ranked = array_replace($base, ['rankingUrl' => $ranking]);
+check(!str_contains(viewMatches([$ranked]), 'Open ranking'), 'Competition cards do not repeat the top ranking');
+check(str_contains(viewMatches([$ranked], true), 'href="' . $ranking . '"'), 'Club cards link to their competition ranking');
+$rankGames = []; $recognised = 0;
+tickerCollectGames(['id' => 999, 'start_date' => '2026-11-24 12:00:00', 'team1' => ['name' => 'Aalst'],
+    'team2' => ['name' => 'Other'], 'competition' => ['id' => 18713]], $rankGames, $recognised, rankingUrl: $ranking);
+check($rankGames[999]['rankingUrl'] === str_replace('/18702/', '/18713/', $ranking), 'Each game uses its own league and the page season');
+check(str_contains(viewMatches(array_values($rankGames), true), '/leagues/18713/seasons/220'), 'Collected club ranking rendered');
 echo "All server view regression checks passed.\n";

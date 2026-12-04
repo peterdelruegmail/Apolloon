@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/clubee.php';
+require_once __DIR__ . '/ranking-links.php';
 function competitionSource(string $source): string {
     $parts = parse_url($source);
     if (!$parts || ($parts['scheme'] ?? '') !== 'https'
@@ -64,7 +65,7 @@ function competitionGames(string $source): array {
     }
     usort($games, fn(array $a, array $b): int => strcmp($a['date'], $b['date'])
         ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
-    $result = ['games' => $games, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'source' => $source];
+    $result = ['games' => $games, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'source' => $source, 'rankingUrl' => competitionRankingFromHtml($html)];
     if ((is_dir($cacheDir) || @mkdir($cacheDir, 0700, true)) && is_writable($cacheDir)) {
         @file_put_contents($cacheFile, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX);
     }

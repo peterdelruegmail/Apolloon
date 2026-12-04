@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/team-names.php';
 require_once __DIR__ . '/clubs.php';
+require_once __DIR__ . '/ranking-links.php';
 
 /** All dynamic markup is escaped here before it is sent to the browser. */
 function viewEscape(?string $value): string {
@@ -49,7 +50,11 @@ function viewTeam(array $game, string $side): string {
     }
     return $html . '<div>' . viewEscape(displayTeamName($game[$side])) . '</div></div>';
 }
-function viewMatches(array $games): string {
+function viewRankingLink(?string $url): string {
+    $url = $url === null ? null : competitionRankingUrl($url);
+    return $url === null ? '' : '<a target="_blank" rel="noopener" href="' . viewEscape($url) . '">Open ranking</a>';
+}
+function viewMatches(array $games, bool $showRankings = false): string {
     $html = '';
     foreach ($games as $game) {
         $id = basename($game['id']);
@@ -65,6 +70,7 @@ function viewMatches(array $games): string {
             'https://www.clubee.com/handballbelgium/games/' => 'Open op Clubee'] as $url => $label) {
             $html .= '<a target="_blank" rel="noopener" href="' . $url . $id . '">' . $label . '</a>';
         }
+        if ($showRankings) $html .= viewRankingLink($game['rankingUrl'] ?? null);
         $html .= '</div></article>';
     }
     return $html;

@@ -26,7 +26,7 @@ $fetch = static function (array $urls) use (&$batches): array {
             'team1' => ['name' => 'HBC Apolloon Spurs U12 VHV R'], 'team2' => ['name' => 'Aalst U12 VHV R']];
         $other = array_replace($game, ['id' => (string)(100 + (int)$match[1]),
             'team1' => ['name' => 'HC Overpelt U14 VHV R'], 'team2' => ['name' => 'HHV Meeuwen U14 VHV R']]);
-        return '<script>self.__next_f.push(' . json_encode([1, '1:' . json_encode(['games' => [$game, $other]]) . "\n"]) . ')</script>';
+        return '<a href="/handballbelgium/standings-371073v4/leagues/18702/seasons/220">Ranking</a><script>self.__next_f.push(' . json_encode([1, '1:' . json_encode(['games' => [$game, $other]]) . "\n"]) . ')</script>';
     }, $urls);
 };
 $neverFetch = static function (): array { throw new RuntimeException('Navigation must not fetch upstream data'); };
@@ -34,6 +34,7 @@ try {
     $complete = tickerCalendar(false, $sources, $fetch);
     verify(count($complete['games']) === 9, 'One call must return the complete club season');
     verify(!array_key_exists('loading', $complete) && !array_key_exists('retryAfter', $complete), 'No progress state or follow-up request');
+    verify($complete['games'][0]['rankingUrl'] === 'https://www.clubee.com/handballbelgium/standings-371073v4/leagues/18702/seasons/220', 'Ranking survives the club cache');
     verify($batches === [6, 3], 'All sources are fetched exactly once within the same request');
     verify(!is_file($stagePath), 'No progress file is created');
     verify(!str_contains(file_get_contents($path), 'HC Overpelt'), 'Club cache must not contain unrelated matches');
@@ -75,6 +76,11 @@ try {
     $failed = tickerCalendar(false, $sources, $failLate, 'HBC Apolloon Spurs', true);
     verify($fetchCalls === 2 && count($failed['games']) === 9 && isset($failed['warning']), 'Failure after six sources keeps the last complete calendar');
     verify(file_get_contents($path) === $before, 'Failure never corrupts the complete cache');
+    $legacy = $complete; unset($legacy['rankingLinks']);
+    tickerWriteCalendar($path, $legacy);
+    $batches = [];
+    $migrated = tickerCalendar(true, $sources, $fetch);
+    verify(!empty($migrated['rankingLinks']) && $batches === [6, 3], 'Legacy calendars are upgraded once, including week navigation');
     $batches = [];
     $renewed = tickerCalendar(false, $sources, $fetch, 'HBC Apolloon Spurs', true);
     verify(count($renewed['games']) === 9 && $batches === [6, 3], 'A new club selection reloads all sources within one request');
