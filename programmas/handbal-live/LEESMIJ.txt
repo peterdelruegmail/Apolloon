@@ -137,6 +137,14 @@ Controle na upload
 - De einddatum in het datumbereik telt mee.
 - Scores veranderen alleen wanneer Clubee nieuwe gegevens registreert.
 
+WEDSTRIJDBLAD ZONDER WEDSTRIJDGEGEVENS
+Het wedstrijdblad kan al worden geopend voordat er een stand of wedstrijdverloop
+is. Beschikbare opstellingen en staf worden getoond. Ontbrekende opstellingen,
+stand en wedstrijdverloop krijgen een melding; ontbrekende statistieken een
+streepje. De cijfercontrole wacht tot stand, verloop en doelpuntenstatistieken
+beschikbaar zijn. Afdrukken en HTML downloaden werken ook vooraf.
+Upload wedstrijdblad-parser.php, wedstrijdblad.js en wedstrijdblad.html samen.
+
 Bij een fout
 - 'PHP cURL-uitbreiding': vraag de hostingbeheerder cURL in te schakelen.
 - 'Clubee kon niet worden opgehaald': controleer uitgaande HTTPS-toegang.

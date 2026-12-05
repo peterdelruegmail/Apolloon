@@ -26,7 +26,8 @@ function parseSheet(string $game, string $line): array {
     if (!$score) foreach ($g->query('//h1|//h2|//h3|//h4|//h5|//h6|//p|//span') as $n) {
         if (preg_match('/^(\d+)\s*[-–]\s*(\d+)$/u', sheetText($n), $m)) { $score = [(int)$m[1], (int)$m[2]]; break; }
     }
-    if (!$score) throw new RuntimeException('Eindstand niet gevonden.');
+    // A lineup can already be published before a score or any events exist.
+    if (!$score) $score = null;
     $events = []; $teams = $names;
     $pattern = "~^H([1-9])\s*(\d+)'(\d+)''\s*(.*?)\s+-\s+(.*?)(?:\s*#(\d+)\s*(.*))?$~u";
     $actions = $g->query('//div[contains(@class,"__action")]');
@@ -47,7 +48,6 @@ function parseSheet(string $game, string $line): array {
         foreach ($nodes as [$n,$m]) for ($p = $n->parentNode; $p instanceof DOMElement; $p = $p->parentNode) $parents[$p->getNodePath()] = true;
         foreach ($nodes as [$n,$m]) if (!isset($parents[$n->getNodePath()])) $matches[] = $m;
     }
-    if (!$matches) throw new RuntimeException('Geen wedstrijdverloop gevonden.');
     foreach (array_reverse($matches) as $m) {
         $raw = trim(preg_replace('/Scored by\s*$/i', '', $m[5]));
         $side = null; $staff = ''; $name = $m[7] ?? '';
@@ -70,7 +70,11 @@ function parseSheet(string $game, string $line): array {
         foreach ($l->query('.//tbody/tr', $table) as $row) {
             $cells = [];
             foreach ($l->query('./td', $row) as $cell) $cells[] = sheetText($cell);
-            if (count($cells) !== 10 || count(array_filter(array_slice($cells, 2), 'ctype_digit')) !== 8) throw new RuntimeException('De kolommen in Line up zijn gewijzigd.');
+            if (count($cells) !== 10) throw new RuntimeException('De kolommen in Line up zijn gewijzigd.');
+            for ($i = 2; $i < 10; $i++) {
+                if (in_array($cells[$i], ['', '-', '–'], true)) $cells[$i] = null;
+                elseif (!ctype_digit($cells[$i])) throw new RuntimeException('De kolommen in Line up zijn gewijzigd.');
+            }
             $rows[] = $cells;
         }
         $players[] = $rows;
@@ -82,7 +86,8 @@ function parseSheet(string $game, string $line): array {
         }
         $staff[] = $coaches;
     }
-    if (count($players) !== 2) throw new RuntimeException('De twee spelerslijsten zijn niet gevonden.');
+    if (!$players) { $players = [[], []]; $staff = [[], []]; }
+    elseif (count($players) !== 2) throw new RuntimeException('De twee spelerslijsten zijn niet gevonden.');
     $halftime = [null,null];
     foreach ($g->query('//div|//tr|//*[@role="row"]') as $row) {
         $cells = [];
@@ -90,7 +95,7 @@ function parseSheet(string $game, string $line): array {
         if (count($cells) < 3) continue;
         $numbers = array_slice($cells, 1);
         if (count(array_filter($numbers, 'ctype_digit')) !== count($numbers)) continue;
-        foreach ($teams as $i => $team) if (in_array($cells[0], [$team,$names[$i]], true) && array_sum($numbers) === $score[$i]) $halftime[$i] = (int)$cells[1];
+        foreach ($teams as $i => $team) if ($score !== null && in_array($cells[0], [$team,$names[$i]], true) && array_sum($numbers) === $score[$i]) $halftime[$i] = (int)$cells[1];
     }
     $running = $first = [0,0]; $periods = []; $unassigned = 0;
     foreach ($events as &$e) {
@@ -107,11 +112,14 @@ function parseSheet(string $game, string $line): array {
     if ($running === $score && isset($periods[1],$periods[2]) && count($periods) === 2) foreach ($first as $i => $n) if ($halftime[$i] === null) $halftime[$i] = $n;
     $totals = [];
     foreach ($players as $i => &$rows) {
+        if (!$rows || in_array(null, array_column($rows, 3), true) || in_array(null, array_column($rows, 4), true)) { $totals[] = null; continue; }
         $goals = array_sum(array_column($rows, 3)); $seven = array_sum(array_column($rows, 4));
-        if ($goals !== $score[$i] && $goals + $seven === $score[$i]) foreach ($rows as &$r) $r[3] = (int)$r[3] + (int)$r[4];
+        if ($score !== null && $goals !== $score[$i] && $goals + $seven === $score[$i]) foreach ($rows as &$r) $r[3] = (int)$r[3] + (int)$r[4];
         unset($r);
         $totals[] = array_sum(array_column($rows, 3));
     }
     unset($rows);
-    return compact('teams','players','staff','events','score','halftime') + ['unassigned' => $unassigned, 'verified' => $unassigned === 0 && $running === $score && $totals === $score && $first === $halftime];
+    $verified = $score === null || !$events || in_array(null, $totals, true) ? null
+        : $unassigned === 0 && $running === $score && $totals === $score && $first === $halftime;
+    return compact('teams','players','staff','events','score','halftime','verified') + ['unassigned' => $unassigned];
 }
