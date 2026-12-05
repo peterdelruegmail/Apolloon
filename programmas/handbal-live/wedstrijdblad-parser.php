@@ -16,6 +16,15 @@ function parseSheet(string $game, string $line): array {
     $l = sheetDocument($line);
     $title = static fn(DOMXPath $x): string => explode(' - Match', (string)$x->evaluate('string(//title)'))[0];
     $names = explode(' / ', $title($g));
+    // Clubee gives a bye a match page with only the participating team's name.
+    // Require matching match-page titles so an error page is not treated as a bye.
+    if ($title($g) !== '' && $title($g) === $title($l)
+        && str_contains((string)$g->evaluate('string(//title)'), ' - Match')
+        && str_contains((string)$l->evaluate('string(//title)'), ' - Match')
+        && (count($names) === 1 || (count($names) === 2
+            && (preg_match('/^bye$/iD', trim($names[0])) || preg_match('/^bye$/iD', trim($names[1])))))) {
+        throw new RuntimeException('Dit is een bye; er is geen wedstrijdblad beschikbaar.');
+    }
     if (count($names) !== 2 || $title($g) !== $title($l)) throw new RuntimeException('Ploegnamen komen niet overeen.');
     $score = [];
     // Clubee now renders the scoreboard as divs containing three spans (26 : 20).

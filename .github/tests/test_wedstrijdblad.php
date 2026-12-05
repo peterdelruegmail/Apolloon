@@ -42,4 +42,22 @@ foreach ([str_replace('Home / Away', 'Different / Teams', $zeros),
     catch (RuntimeException $error) { continue; }
     throw new RuntimeException('Invalid source accepted');
 }
+foreach (['H. Bilzen D3 M VHV', 'Home / Bye', 'Bye / Away'] as $byeTitle) {
+    $byePage = str_replace('Home / Away', $byeTitle, page(''));
+    try { parseSheet($byePage, $byePage); }
+    catch (RuntimeException $error) {
+        check($error->getMessage() === 'Dit is een bye; er is geen wedstrijdblad beschikbaar.', 'Clear bye message');
+        continue;
+    }
+    throw new RuntimeException('Bye accepted as a playable match');
+}
+foreach ([['<title>Service unavailable</title>', '<title>Service unavailable</title>'],
+    [str_replace('Home / Away', 'Home', page('')), str_replace('Home / Away', 'Away', page(''))]] as [$gamePage, $linePage]) {
+    try { parseSheet($gamePage, $linePage); }
+    catch (RuntimeException $error) {
+        check($error->getMessage() === 'Ploegnamen komen niet overeen.', 'Invalid or mismatched pages are not byes');
+        continue;
+    }
+    throw new RuntimeException('Invalid page accepted');
+}
 echo "Wedstrijdblad parser tests passed.\n";

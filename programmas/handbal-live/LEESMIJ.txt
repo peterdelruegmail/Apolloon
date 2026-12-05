@@ -144,6 +144,8 @@ stand en wedstrijdverloop krijgen een melding; ontbrekende statistieken een
 streepje. De cijfercontrole wacht tot stand, verloop en doelpuntenstatistieken
 beschikbaar zijn. Afdrukken en HTML downloaden werken ook vooraf.
 Upload wedstrijdblad-parser.php, wedstrijdblad.js en wedstrijdblad.html samen.
+Bij een bye toont het wedstrijdblad: 'Dit is een bye; er is geen wedstrijdblad
+beschikbaar.' Clubee vermeldt bij zo'n wedstrijd soms alleen de deelnemende ploeg.
 
 Bij een fout
 - 'PHP cURL-uitbreiding': vraag de hostingbeheerder cURL in te schakelen.
