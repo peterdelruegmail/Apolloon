@@ -34,6 +34,17 @@ check($played['verified'] === true && $played['halftime'] === [1, 0], 'Completed
 check($played['players'][0][0][3] === 1, 'Seven-meter correction retained');
 check(parseSheet($game, $zeros)['verified'] === false, 'Actual goal mismatch still warns');
 check(parseSheet($game, page(''))['verified'] === null, 'Missing lineup is not a mismatch');
+$scoreboard = '<section class="x_scoreboard"><div class="x_home"><span class="x_name">Home 1 (Senior M)</span></div>'
+    . '<div class="x_away"><span class="x_name">Away 2 (Senior M)</span></div></section>';
+$subteamsGame = str_replace('<body>', '<body>' . $scoreboard, $game);
+$subteamsGame = str_replace(['Goal - Home #', 'Goal - Away #'], ['Goal - Home 1 (Senior M) #', 'Goal - Away 2 (Senior M) #'], $subteamsGame);
+$subteams = parseSheet($subteamsGame, lineup(['0', '0', '1', '0', '0', '0', '0', '0']));
+check($subteams['unassigned'] === 0 && $subteams['verified'] === true, 'Scoreboard subteam names identify goals correctly');
+check($subteams['teams'] === ['Home 1 (Senior M)', 'Away 2 (Senior M)'], 'Full team names retained');
+$unknownTeam = parseSheet(str_replace('Goal - Away 2', 'Goal - Away 3', $subteamsGame), $zeros);
+check($unknownTeam['unassigned'] === 1, 'Another subteam is not assigned by a loose prefix');
+$mixedNames = parseSheet(str_replace('Goal - Home 1 (Senior M)', 'Goal - Home', $subteamsGame), $zeros);
+check($mixedNames['unassigned'] === 0, 'Short title names remain supported alongside full names');
 check(parseSheet(page('<div class="event__action">H1 1\'0\'\' Goal - Home #7 Test Player</div>'), $zeros)['score'] === null,
     'Events without score can still be displayed');
 foreach ([str_replace('Home / Away', 'Different / Teams', $zeros),

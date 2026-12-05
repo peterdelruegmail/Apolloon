@@ -38,6 +38,20 @@ function parseSheet(string $game, string $line): array {
     // A lineup can already be published before a score or any events exist.
     if (!$score) $score = null;
     $events = []; $teams = $names;
+    $aliases = array_map(static fn(string $name): array => [$name], $names);
+    // The title omits subteam names (e.g. "1") that the scoreboard and events use.
+    // Read each side explicitly rather than accepting arbitrary suffixes on goals.
+    foreach (['home', 'away'] as $i => $side) {
+        $labels = $g->query('//section[contains(concat(" ", normalize-space(@class), " "), "_scoreboard ")]'
+            . '//*[contains(concat(" ", normalize-space(@class), " "), "_' . $side . ' ")]'
+            . '//*[contains(concat(" ", normalize-space(@class), " "), "_name ")]');
+        if ($labels->length !== 1) continue;
+        $full = sheetText($labels->item(0));
+        $base = trim(preg_replace('/\s+/u', ' ', $names[$i]));
+        if ($full !== $base && preg_match('~^' . preg_quote($base, '~') . '\s+~u', $full)) {
+            array_unshift($aliases[$i], $full);
+        }
+    }
     $pattern = "~^H([1-9])\s*(\d+)'(\d+)''\s*(.*?)\s+-\s+(.*?)(?:\s*#(\d+)\s*(.*))?$~u";
     $actions = $g->query('//div[contains(@class,"__action")]');
     $read = static function (DOMNode $n) use ($pattern): ?array {
@@ -61,8 +75,8 @@ function parseSheet(string $game, string $line): array {
         $raw = trim(preg_replace('/Scored by\s*$/i', '', $m[5]));
         $side = null; $staff = ''; $name = $m[7] ?? '';
         foreach ($names as $i => $team) {
-            $prefix = preg_quote(trim(preg_replace('/\s+/u', ' ', $team)), '~');
-            if (!preg_match('~^(' . $prefix . '(?:\s+\([^)]*\))?)(.*)$~u', $raw, $t)) continue;
+            $prefix = implode('|', array_map(static fn(string $alias): string => preg_quote(trim(preg_replace('/\s+/u', ' ', $alias)), '~'), $aliases[$i]));
+            if (!preg_match('~^((?:' . $prefix . ')(?:\s+\([^)]*\))?)(.*)$~u', $raw, $t)) continue;
             $suffix = trim($t[2]);
             if ($suffix !== '' && !(preg_match('/card|exclusion|kaart|uitsluiting/i', $m[4]) && (preg_match('/^(trainer|coach|staff(?: member)?|team official|staflid)\b/i', $suffix) || substr($t[1], -1) === ')' || preg_match('/^\s/u', $t[2])))) continue;
             $side = $i; $staff = $suffix;

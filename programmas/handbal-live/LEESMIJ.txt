@@ -146,6 +146,8 @@ beschikbaar zijn. Afdrukken en HTML downloaden werken ook vooraf.
 Upload wedstrijdblad-parser.php, wedstrijdblad.js en wedstrijdblad.html samen.
 Bij een bye toont het wedstrijdblad: 'Dit is een bye; er is geen wedstrijdblad
 beschikbaar.' Clubee vermeldt bij zo'n wedstrijd soms alleen de deelnemende ploeg.
+Het wedstrijdverloop herkent ook de volledige ploegnamen uit het Clubee-scorebord,
+inclusief ploegnummers die niet in de paginatitel staan (bijvoorbeeld ploeg 1).
 
 Bij een fout
 - 'PHP cURL-uitbreiding': vraag de hostingbeheerder cURL in te schakelen.
