@@ -2,6 +2,25 @@
 const $ = id => document.getElementById(id);
 let busy = false, timer, activeQuery = "", checkedQuery = "", lastErrorText = "", retryAction = "", retryQuery = "", appliedForm = "";
 const refreshPreferenceKey = "handbal-live-refresh";
+const selectionCookie = "handbal_live_selection";
+function initialQuery() {
+  const query = new URLSearchParams(location.search);
+  try {
+    const cookie = document.cookie.split(";").map(part => part.trim()).find(part => part.startsWith(selectionCookie + "="));
+    const saved = cookie ? JSON.parse(decodeURIComponent(cookie.slice(selectionCookie.length + 1))) : null;
+    if (saved && typeof saved.source === "string" && saved.source && !query.has("source")) query.set("source", saved.source);
+    if (saved && typeof saved.club === "string" && !query.has("club") && query.get("source") !== "apolloon") query.set("club", saved.club);
+  } catch (_) { }
+  return query;
+}
+function saveSelection(query) {
+  try {
+    const saved = JSON.stringify({ source: query.get("source"), club: query.get("club") || "" });
+    const path = (location.pathname || "/").replace(/[^/]*$/, "");
+    document.cookie = selectionCookie + "=" + encodeURIComponent(saved) + "; Max-Age=31536000; Path=" + path
+      + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  } catch (_) { }
+}
 const clubDisplayName = name => name === "HBC Apolloon Spurs" ? "Apolloon Spurs" : name;
 function refreshSeconds() {
   const value = Number($("refresh-seconds").value);
@@ -92,7 +111,7 @@ async function refresh(action = "", explicit = false) {
   const previousClub = new URLSearchParams(activeQuery).get("club") || "";
   let query;
   if (!explicit && retryQuery && action === retryAction) query = new URLSearchParams(retryQuery);
-  else if (action === "init") query = new URLSearchParams(location.search);
+  else if (action === "init") query = initialQuery();
   else if (action === "apply") { query = formQuery(); query.set("previousClub", previousClub); }
   else query = new URLSearchParams(activeQuery || location.search);
   if (action === "sort" && explicit) query.set("clubFirst", $("club-first").checked ? "1" : "0");
@@ -123,6 +142,7 @@ async function refresh(action = "", explicit = false) {
           .map(name => new Option(clubDisplayName(name), name)));
       }
       const active = new URLSearchParams(data.query);
+      saveSelection(active);
       appliedForm = new URLSearchParams({ source: active.get("source"), club: data.club,
         from: data.from, to: data.to, clubFirst: active.get("clubFirst") !== "0" ? "1" : "0" }).toString();
       if (!preserveDraft) {

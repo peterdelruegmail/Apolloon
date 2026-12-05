@@ -6,8 +6,13 @@ const vm = require('node:vm');
 module.exports = (async () => {
   const script = fs.readFileSync(path.join(__dirname, '../../programmas/handbal-live/index.js'), 'utf8');
   const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
-  function page(stored = null) {
+  function page(stored = null, selection = '', search = '') {
     const nodes = {}, timers = new Map(), requests = [], values = new Map();
+    const cookieWrites = [];
+    const doc = { getElementById: id => nodes[id], querySelectorAll: () => Object.values(nodes),
+      get cookie() { return selection; },
+      set cookie(value) { cookieWrites.push(value); selection = value.split(';')[0]; },
+    };
     let responseOverride, nextTimer = 0;
     if (stored) values.set('handbal-live-refresh', JSON.stringify(stored));
     for (const id of ['source', 'club', 'club-setting', 'club-status', 'club-first', 'club-first-setting', 'club-first-label', 'status', 'matches', 'period', 'start', 'end', 'settings', 'prev', 'current', 'next', 'refresh', 'auto-refresh', 'refresh-seconds', 'settings-status', 'active-selection', 'competition-ranking']) {
@@ -25,8 +30,8 @@ module.exports = (async () => {
       html: '<article>Aalst</article>', count: 1, status: '1 wedstrijd',
     };
     const context = vm.createContext({
-      document: { getElementById: id => nodes[id], querySelectorAll: () => Object.values(nodes) },
-      location: { search: '' }, history: { replaceState() {} }, URLSearchParams, AbortSignal,
+      document: doc,
+      location: { search, pathname: '/Handbal-Live/index.html', protocol: 'https:' }, history: { replaceState() {} }, URLSearchParams, AbortSignal,
       Option: class { constructor(text, value) { this.text = text; this.value = value; } },
       localStorage: { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) },
       setTimeout: (callback, delay) => { timers.set(++nextTimer, { callback, delay }); return nextTimer; },
@@ -38,13 +43,55 @@ module.exports = (async () => {
       },
     });
     vm.runInContext(script, context);
-    return { nodes, timers, requests, values, payload, context,
+    return { nodes, timers, requests, values, payload, context, doc, cookieWrites,
       respond: callback => { responseOverride = callback; },
       async tick() { const [id, timer] = timers.entries().next().value; timers.delete(id); await timer.callback(); await settle(); },
     };
   }
   const first = page();
   await settle();
+  const savedChoice = 'handbal_live_selection=' + encodeURIComponent(JSON.stringify({source: 'https://www.clubee.com/handballbelgium/testv4', club: 'HBC Apolloon Spurs'}));
+  const withChoice = page(null, savedChoice);
+  await settle();
+  const restored = new URLSearchParams(withChoice.requests[0].url.split('?')[1]);
+  assert.equal(restored.get('source'), 'https://www.clubee.com/handballbelgium/testv4');
+  assert.equal(restored.get('club'), 'HBC Apolloon Spurs');
+  assert.equal(restored.has('from'), false, 'A saved choice does not restore old dates');
+  const shared = page(null, savedChoice, '?source=club&club=AtomiX');
+  await settle();
+  const sharedQuery = new URLSearchParams(shared.requests[0].url.split('?')[1]);
+  assert.equal(sharedQuery.get('source'), 'club', 'A shared link overrides the saved competition');
+  assert.equal(sharedQuery.get('club'), 'AtomiX', 'A shared link overrides the saved club');
+  const emptyClub = page(null, savedChoice, '?club=');
+  await settle();
+  assert.equal(new URLSearchParams(emptyClub.requests[0].url.split('?')[1]).get('club'), '', 'An explicit empty club stays empty');
+  const legacy = page(null, savedChoice, '?source=apolloon');
+  await settle();
+  assert.equal(new URLSearchParams(legacy.requests[0].url.split('?')[1]).has('club'), false, 'Legacy Apolloon link keeps its server default');
+  for (const badCookie of ['handbal_live_selection=%bad', 'handbal_live_selection=null', 'handbal_live_selection=%7B%22source%22%3A1%7D']) {
+    const invalid = page(null, badCookie);
+    await settle();
+    assert.equal(new URLSearchParams(invalid.requests[0].url.split('?')[1]).has('source'), false, 'Malformed cookies do not prevent initialization');
+  }
+  const accepted = JSON.parse(decodeURIComponent(first.doc.cookie.split('=')[1]));
+  assert.deepEqual(accepted, {source: 'club', club: 'Aalst'}, 'Save the server-accepted selection');
+  assert.match(first.cookieWrites.at(-1), /Max-Age=31536000; Path=\/Handbal-Live\/; SameSite=Lax; Secure/);
+  const cookieBeforeDraft = first.doc.cookie;
+  first.nodes.club.value = 'AtomiX'; first.nodes.club.onchange();
+  assert.equal(first.doc.cookie, cookieBeforeDraft, 'Draft choices are only saved after applying');
+  first.nodes.club.value = 'Aalst';
+  const unavailableStorage = page();
+  await settle();
+  Object.defineProperty(unavailableStorage.doc, 'cookie', {
+    get() { throw Error('Cookies blocked'); }, set() { throw Error('Cookies blocked'); },
+  });
+  await vm.runInContext('refresh("init")', unavailableStorage.context);
+  assert.equal(unavailableStorage.nodes.status.textContent, '1 wedstrijd', 'Blocked cookies do not break loading');
+  const beforeFailure = first.doc.cookie;
+  first.respond(() => ({ok: false, text: async () => JSON.stringify({error: 'Ongeldige selectie'})}));
+  await vm.runInContext('refresh("apply", true)', first.context);
+  assert.equal(first.doc.cookie, beforeFailure, 'A rejected selection does not overwrite the saved choice');
+  first.respond(null);
   assert.equal(first.timers.size, 1);
   assert.equal([...first.timers.values()][0].delay, 60000, 'Default refresh interval is 60 seconds');
   const initialRequests = first.requests.length;

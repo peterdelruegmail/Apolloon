@@ -41,10 +41,16 @@ Pas Toepassen activeert de instellingen en bewaart een gewijzigde clubvoorkeur.
 Tot dan blijven de bestaande wedstrijden, weekknoppen en automatische updates
 de eerder toegepaste selectie volgen. De actieve club staat bij de wedstrijden.
 
-De clubvoorkeur wordt per bezoeker op de server bewaard, maximaal een jaar.
-Een noodzakelijke HttpOnly/SameSite-cookie bevat alleen een willekeurig nummer.
-Andere bezoekers kunnen hun eigen club kiezen. Na wissen van cookies of de
-serveropslag moet opnieuw een club worden gekozen. Als bewaren mislukt,
+De laatst toegepaste competitie en club worden maximaal een jaar bewaard in
+de cookie handbal_live_selection, alleen voor deze website-map. Een gedeelde
+link krijgt voorrang op de opgeslagen keuze. Datums worden niet opgeslagen:
+bij een nieuw bezoek zonder datums in de link verschijnt de actuele week.
+Upload index.html en index.js samen voor deze wijziging.
+De bestaande clubvoorkeur wordt daarnaast per bezoeker op de server bewaard,
+maximaal een jaar. De bijbehorende HttpOnly/SameSite-cookie bevat alleen een
+willekeurig nummer.
+Andere bezoekers kunnen hun eigen club kiezen. Zonder opgeslagen browserkeuze
+of clubvoorkeur moet opnieuw een club worden gekozen. Als de serveropslag mislukt,
 blijft de gekozen club voor het huidige bezoek bruikbaar en verschijnt een melding.
 Standaard staat de voorkeur in een eigen map onder de tijdelijke PHP-map.
 Voor blijvende opslag kan de hosting HANDBAL_LIVE_PREFERENCES_DIR instellen
@@ -63,7 +69,7 @@ met source=apolloon blijven naar Apolloon verwijzen.
 
 De clublogo's bij de gekozen wedstrijd worden rechtstreeks vanaf Clubee
 getoond. Als een logo ontbreekt of niet kan laden, blijft de teamnaam staan.
-Het vinkje voor 'Clubee - om de ... seconden' schakelt automatisch verversen
+Het vinkje voor 'Verversen uit Clubee om de ... seconden' schakelt automatisch verversen
 aan of uit. Het interval is instelbaar van 30 tot 3600 seconden, standaard 60.
 De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
 aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
