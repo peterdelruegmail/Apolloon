@@ -1,0 +1,71 @@
+name: Test wedstrijdmail naar MAIL_TO
+on:
+  push:
+    branches: [diagnose/apolloon-mail-to-20261207]
+    paths: [.github/workflows/apolloon-mail-to-test.yml]
+permissions: {}
+jobs:
+  test:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Controleer MAIL_TO en verstuur één testbericht
+        env:
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          MAIL_TO: ${{ vars.MAIL_TO }}
+          SMTP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, smtplib, ssl
+          from email.message import EmailMessage
+          from email.policy import SMTP
+          from email.utils import formatdate, make_msgid
+
+          def fingerprint(address):
+              value = 14695981039346656037
+              for byte in address.lower().encode("ascii"):
+                  value = ((value ^ byte) * 1099511628211) & ((1 << 64) - 1)
+              return format(value, "016x")
+
+          expected = ["6cfa6950a4ac826b","bf51153e86f559b4","913a6ac46596f969","dd8eb3cbe98c2350"]
+          sender = os.environ["MAIL_FROM"].strip()
+          password = os.environ["SMTP_PASSWORD"].replace(" ", "")
+          if not sender or not password:
+              raise SystemExit("SMTP-configuratie ontbreekt; niets verzonden.")
+          message = EmailMessage(policy=SMTP)
+          message["From"] = sender
+          try:
+              message["To"] = os.environ["MAIL_TO"].strip()
+              recipients = [entry.addr_spec for entry in message["To"].addresses]
+              if message["To"].defects or sorted(map(fingerprint, recipients)) != sorted(expected):
+                  raise SystemExit("MAIL_TO bevat niet precies de vier goedgekeurde adressen als geldige kommalijst; niets verzonden.")
+          except (ValueError, UnicodeError):
+              raise SystemExit("Ongeldige ontvangerslijst; niets verzonden.") from None
+          print("MAIL_TO: vier goedgekeurde adressen, correct gelezen.", flush=True)
+          message["Subject"] = "Apolloon – test wedstrijdmail"
+          message["Date"] = formatdate(usegmt=True)
+          message["Message-ID"] = make_msgid(domain="gmail.com")
+          message.set_content("Dit is een eenmalige test van de automatische wedstrijdmail van Apolloon Spurs. Er is geen actie nodig.")
+
+          def require(stage, response, allowed):
+              code, _ = response
+              print(f"{stage}: {code}", flush=True)
+              if code not in allowed:
+                  raise SystemExit(f"SMTP-stop bij {stage}.")
+
+          try:
+              with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+                  require("STARTTLS", smtp.starttls(context=ssl.create_default_context()), {220})
+                  require("Authenticatie", smtp.login(sender, password), {235, 503})
+                  require("MAIL FROM", smtp.mail(sender), {250})
+                  for recipient in recipients:
+                      index = expected.index(fingerprint(recipient)) + 1
+                      require(f"Ontvanger {index}", smtp.rcpt(recipient), {250, 251})
+                  print("Message-ID:", message["Message-ID"], flush=True)
+                  require("DATA", smtp.data(message.as_bytes()), {250})
+          except smtplib.SMTPResponseException as error:
+              raise SystemExit(f"{type(error).__name__}: SMTP {error.smtp_code}") from None
+          except (OSError, smtplib.SMTPException) as error:
+              raise SystemExit(type(error).__name__) from None
+          PY
