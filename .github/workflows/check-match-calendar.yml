@@ -1,11 +1,6 @@
 name: Wekelijkse wedstrijdcontrole
 
 on:
-  schedule:
-    - cron: '56 5 * * 4'
-      timezone: Europe/Brussels
-    - cron: '47 8 * * 4'
-      timezone: Europe/Brussels
   workflow_dispatch:
     inputs:
       send_email:
@@ -45,7 +40,7 @@ jobs:
       - name: Controleer wedstrijden
         if: steps.planning.outputs.run == 'true'
         env:
-          SEND_EMAIL: ${{ github.event_name == 'schedule' || inputs.send_email }}
+          SEND_EMAIL: ${{ inputs.send_email }}
           SMTP_HOST: smtp.gmail.com
           SMTP_PORT: '587'
           MAIL_FROM: ${{ vars.MAIL_FROM }}

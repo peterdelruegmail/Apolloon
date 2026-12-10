@@ -1,21 +1,16 @@
 # Wekelijkse wedstrijdcontrole
 
-De workflow vergelijkt iedere donderdag om 05:56 uur in Europe/Brussels de komende
-Apolloon-wedstrijden uit het huidige openbare Clubee-seizoen met de openbare
-Twizzit-wedstrijdexport. Zomer- en wintertijd volgen de ingestelde tijdzone.
-GitHub kan geplande uitvoeringen later starten bij drukte.
+FastCron start de workflow iedere donderdag om 05:56 uur in Europe/Brussels via
+`workflow_dispatch` op `main`, met `send_email: true`. De workflow vergelijkt de
+komende Apolloon-wedstrijden uit het huidige openbare Clubee-seizoen met de
+openbare Twizzit-wedstrijdexport. Zomer- en wintertijd volgen de ingestelde tijdzone.
 
-Om 08:47 uur volgt een inhaalcontrole, alleen wanneer de geplande wedstrijdcontrole
-die donderdag nog niet gestart is. Vanaf 08:47 slaat een vertraagde vroege uitvoering
-zichzelf over. De uitvoeringen wachten op elkaar en controleren via de GitHub API
-of de stap `Controleer wedstrijden` al gestart is, ook in eerdere uitvoeringspogingen.
-Zo leidt een vertraagde start niet tot twee rapporten. Een mislukking nadat die stap
-gestart is wordt niet automatisch opnieuw geprobeerd, om dubbele mails te vermijden.
-Een fout bij het opvragen van de uitvoeringshistoriek stopt de controle zonder mail.
-Uitvoeringen die pas na donderdag starten worden overgeslagen. Handmatige starts
-blijven mogelijk, ook als er die dag al een geplande controle was.
-Beide tijdstippen blijven afhankelijk van de GitHub-planner; ook de inhaalcontrole
-kan worden vertraagd of overgeslagen.
+De automatische GitHub-planning om 05:56 en de inhaalcontrole om 08:47 zijn
+uitgeschakeld: FastCron verzorgt de wekelijkse start. De workflow blijft actief
+voor FastCron, handmatige starts en controles bij codewijzigingen. Een pushtest
+verstuurt geen e-mail. Handmatige starts met e-mail en herhaalde FastCron-aanvragen
+kunnen wel extra rapporten versturen; start daarom geen tweede aanvraag wanneer
+de controle al loopt of het rapport al verzonden is.
 
 Afzender en ontvanger zijn instelbaar met MAIL_FROM en MAIL_TO.
 De controle verandert niets in Clubee of Twizzit.
@@ -23,9 +18,9 @@ De controle verandert niets in Clubee of Twizzit.
 ## Versie herkennen
 
 De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
-De huidige versie is **1.1.0**: planning om 05:56 met inhaalcontrole om 08:47
-en beveiliging tegen een dubbele geplande verzending. Het onderwerp van iedere e-mail eindigt
-op `- v1.1.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+De huidige versie is **1.1.1**: de ingebouwde GitHub-planning is uitgeschakeld
+om dubbele rapporten naast FastCron te voorkomen. Het onderwerp van iedere e-mail eindigt
+op `- v1.1.1`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
 staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
 Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
 uitgevoerde code terug te vinden is.

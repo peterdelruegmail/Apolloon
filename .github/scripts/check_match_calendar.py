@@ -17,7 +17,7 @@ import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 ROOT = "https://www.clubee.com/handballbelgium"
 ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
         "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
