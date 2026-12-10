@@ -1,0 +1,64 @@
+name: Eenmalige SMTP-diagnose
+on:
+  push:
+    branches: [diagnose/apolloon-smtp-test-20261207]
+    paths: [.github/workflows/apolloon-smtp-diagnose.yml]
+permissions: {}
+jobs:
+  test:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verstuur één testmail en log alleen SMTP-statuscodes
+        env:
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          MAIL_TO: ${{ vars.MAIL_TO }}
+          SMTP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, re, smtplib, ssl
+          from email.message import EmailMessage
+          from email.policy import SMTP
+          from email.utils import formatdate, make_msgid
+
+          def fingerprint(address):
+              value = 14695981039346656037
+              for byte in address.lower().encode("ascii"):
+                  value = ((value ^ byte) * 1099511628211) & ((1 << 64) - 1)
+              return format(value, "016x")
+
+          candidates = set(re.split(r"[;,\s]+", os.environ["MAIL_TO"].strip().lower()))
+          recipients = [candidate for candidate in candidates if candidate.isascii() and fingerprint(candidate) == "dd8eb3cbe98c2350"]
+          sender = os.environ["MAIL_FROM"].strip()
+          password = os.environ["SMTP_PASSWORD"].replace(" ", "")
+          if len(recipients) != 1 or not sender or not password:
+              raise SystemExit("Testconfiguratie ontbreekt; niets verzonden.")
+          recipient = recipients[0]
+          message = EmailMessage(policy=SMTP)
+          message["From"] = sender
+          message["To"] = recipient
+          message["Subject"] = "Apolloon SMTP-test"
+          message["Date"] = formatdate(usegmt=True)
+          message["Message-ID"] = make_msgid(domain="gmail.com")
+          message.set_content("Dit is een eenmalige test van de GitHub-mailverzending.")
+
+          def require(stage, response, allowed):
+              code, _ = response
+              print(f"{stage}: {code}", flush=True)
+              if code not in allowed:
+                  raise SystemExit(f"SMTP-stop bij {stage}.")
+
+          try:
+              with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+                  require("STARTTLS", smtp.starttls(context=ssl.create_default_context()), {220})
+                  require("Authenticatie", smtp.login(sender, password), {235, 503})
+                  require("MAIL FROM", smtp.mail(sender), {250})
+                  require("RCPT TO", smtp.rcpt(recipient), {250, 251})
+                  require("DATA", smtp.data(message.as_bytes()), {250})
+                  print("Message-ID:", message["Message-ID"], flush=True)
+          except smtplib.SMTPResponseException as error:
+              raise SystemExit(f"{type(error).__name__}: SMTP {error.smtp_code}") from None
+          except (OSError, smtplib.SMTPException) as error:
+              raise SystemExit(type(error).__name__) from None
+          PY
