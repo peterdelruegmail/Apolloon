@@ -28,8 +28,15 @@ function parseSheet(string $game, string $line): array {
     if (count($names) !== 2 || $title($g) !== $title($l)) throw new RuntimeException('Ploegnamen komen niet overeen.');
     $score = [];
     // Clubee now renders the scoreboard as divs containing three spans (26 : 20).
-    // Read that dedicated field so kickoff times cannot be mistaken for scores.
+    // The same _digits field holds kickoff in one span (17:45) before play.
+    // Only its three-span score layout is a result; keep legacy _score support.
     foreach ($g->query('//*[contains(concat(" ", normalize-space(@class), " "), "_digits ") or contains(concat(" ", normalize-space(@class), " "), "_score ")]') as $n) {
+        if (preg_match('/(?:^|\s)\S*_digits(?:\s|$)/', $n->getAttribute('class'))) {
+            $parts = $g->query('./*', $n);
+            if ($parts->length !== 3 || $g->query('./span', $n)->length !== 3
+                || !ctype_digit(sheetText($parts->item(0)))
+                || !ctype_digit(sheetText($parts->item(2)))) continue;
+        }
         if (preg_match('/^(\d+)\s*[:–—-]\s*(\d+)$/uD', sheetText($n), $m)) { $score = [(int)$m[1], (int)$m[2]]; break; }
     }
     if (!$score) foreach ($g->query('//h1|//h2|//h3|//h4|//h5|//h6|//p|//span') as $n) {
