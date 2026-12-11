@@ -19,6 +19,16 @@ check($upcoming['score'] === null && $upcoming['halftime'] === [null, null], 'Ki
 check($upcoming['events'] === [] && $upcoming['verified'] === null, 'No events needed to show lineup');
 check($upcoming['players'][0][0][1] === 'Test Player', 'Upcoming players retained');
 check($upcoming['staff'][0] === ['Trainer (Coach)'], 'Upcoming staff retained');
+$kickoff = parseSheet(page('<section class="Dtbl2q_scoreboard"><div class="Dtbl2q_center">'
+    . '<div class="Dtbl2q_status">Starting time</div><div class="Dtbl2q_digits"><span>17:45</span></div>'
+    . '</div></section>'), $zeros);
+check($kickoff['score'] === null && $kickoff['halftime'] === [null, null], 'Match 2849080 kickoff is not 17-45');
+check($kickoff['verified'] === null && $kickoff['players'][0][0][1] === 'Test Player', 'Kickoff retains lineup without claiming verification');
+foreach ([[26, 20], [0, 0], [0, 12]] as [$home, $away]) {
+    $digits = parseSheet(page('<div class="Dtbl2q_digits"><span>' . $home . '</span><span>:</span><span>'
+        . $away . '</span></div>'), $zeros);
+    check($digits['score'] === [$home, $away], 'Three-span scores, including zero, remain available');
+}
 $blank = parseSheet(page(''), lineup(['', '-', '–', '', '', '', '', '']));
 check(array_slice($blank['players'][0][0], 2) === array_fill(0, 8, null), 'Unpublished statistics stay unknown');
 $empty = parseSheet(page(''), page('<p>No lineup yet</p>'));
