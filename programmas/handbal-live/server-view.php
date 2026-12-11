@@ -67,6 +67,7 @@ function viewMatches(array $games, bool $showRankings = false): string {
             . '<div class="match-score">' . viewEscape($score) . '</div>'
             . viewTeam($game, 'away') . '</div><div class="match-links">';
         $html .= '<a target="_blank" rel="noopener" href="wedstrijdblad.html?match=' . $id . '">Open wedstrijdblad</a>';
+        $html .= '<a target="_blank" rel="noopener" href="score.html?match=' . $id . '">Live Score</a>';
         if ($showRankings) $html .= viewRankingLink($game['rankingUrl'] ?? null);
         $html .= '</div></article>';
     }

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Wedstrijdstand</title>
     <link rel="stylesheet" href="styles.css?v=3">
-    <link rel="stylesheet" href="score.css?v=1">
+    <link rel="stylesheet" href="score.css?v=2">
 </head>
 
 <body>
@@ -22,6 +22,10 @@
         </div>
     </main>
     <p id="message" role="status">Wedstrijd laden.</p>
+    <div class="screen-control">
+        <label><input id="keep-screen-on" type="checkbox" aria-describedby="wake-lock-status"> Scherm aanhouden</label>
+        <p id="wake-lock-status" role="status"></p>
+    </div>
     <script src="team-names.js?v=2"></script>
     <script>
         const $ = id => document.getElementById(id);
@@ -60,6 +64,7 @@
         }
         if (!id || !/^[1-9][0-9]{0,11}$/.test(id)) { $('message').textContent = 'Geef een wedstrijdnummer mee in de URL, bijvoorbeeld score.html?match=2848993.'; } else { refresh(); }
     </script>
+    <script src="score-wake-lock.js?v=1"></script>
 </body>
 
 </html>

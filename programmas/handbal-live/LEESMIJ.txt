@@ -100,7 +100,7 @@ Open https://jullie-domein.be/handbal-live/score.html?match=2848993
 Vervang 2848993 door het wedstrijdnummer uit de Clubee-wedstrijdlink.
 Deze pagina toont alleen de teamlogo's, namen en stand en ververst elke
 30 seconden. Er is geen competitieparameter nodig. In het overzicht staat
-bij de gekozen wedstrijd ook een link 'Open scorepagina'. Zonder score
+bij de gekozen wedstrijd ook een link 'Live Score', achter 'Open wedstrijdblad'. Zonder score
 verschijnt een streepje. Bij ophaalfouten blijft de laatste stand zichtbaar
 met een melding en het tijdstip van de laatste geslaagde controle.
 De scorepagina haalt de score rechtstreeks uit de openbare Clubee-gegevensbron,
@@ -113,6 +113,12 @@ ook de datumvelden in het competitieoverzicht (bijvoorbeeld 03/10/2026).
 Op desktop staan naam, logo, stand, logo en naam naast elkaar.
 Bij een paginabreedte van 600 pixels of minder staan ze in dezelfde volgorde
 onder elkaar. In een iframe bepaalt de breedte van het iframe deze weergave.
+Met de checkbox 'Scherm aanhouden' blijft het gsm-scherm aan zolang deze
+pagina zichtbaar is. Uitvinken schakelt dit uit. Bij terugkeer naar de pagina
+wordt een aangevinkte instelling opnieuw geactiveerd. Hiervoor zijn HTTPS en
+een browser met Screen Wake Lock nodig; batterijbesparing kan dit blokkeren.
+De melding onder de checkbox geeft aan of het scherm actief aan wordt gehouden.
+Upload score-wake-lock.js samen met score.html en score.css.
 De mobiele weergave heeft meer hoogte nodig: gebruik bijvoorbeeld 360 pixels
 voor het iframe op mobiel (meer bij erg lange namen), tegenover 140 op desktop.
 
