@@ -245,9 +245,12 @@ class Settings:
             var = tk.StringVar(value=conf.get('LiveScores', key) or default.strftime('%d/%m/%Y'))
             self.values[('LiveScores', key)] = var
             DateField(period, var).grid(row=6, column=column, sticky='ew', padx=(0,8) if column==0 else (0,0), pady=(0,12))
-        ttk.Button(period, text='Vorige week', command=lambda: self.change_week(-7)).grid(row=7, column=0, sticky='ew', padx=(0,4), pady=3)
-        ttk.Button(period, text='Deze week', command=lambda: self.change_week(0)).grid(row=7, column=1, sticky='ew', padx=(4,0), pady=3)
-        ttk.Button(period, text='Volgende week', command=lambda: self.change_week(7)).grid(row=8, column=0, columnspan=2, sticky='ew', pady=3)
+        week_buttons = ttk.Frame(period)
+        week_buttons.grid(row=7, column=0, columnspan=2, sticky='ew', pady=3)
+        for column, (label, days) in enumerate((('Vorige week', -7), ('Deze week', 0), ('Volgende week', 7))):
+            week_buttons.columnconfigure(column, weight=1, uniform='week')
+            ttk.Button(week_buttons, text=label, command=lambda offset=days: self.change_week(offset)).grid(
+                row=0, column=column, sticky='ew', padx=2)
         ttk.Button(period, text='Competities opnieuw laden', command=self.load_divisions).grid(row=9, column=0, columnspan=2, sticky='ew', pady=(8,0))
         field(19, 'Balkhoogte bovenaan (px)', 'LiveScores', 'Height')
         field(20, 'Lettergrootte bovenaan', 'LiveScores', 'FontSize')

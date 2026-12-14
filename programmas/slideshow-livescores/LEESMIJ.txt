@@ -1,3 +1,8 @@
+VERSIE 16 - WEEKNAVIGATIE OP EEN RIJ
+Vorige week, Deze week en Volgende week staan naast elkaar op een rij,
+met gelijke breedtes. De werking van de knoppen blijft hetzelfde.
+Vervang alleen de executable. Bewaar settings.ini, competitions.json en afbeeldingen.
+
 VERSIE 15 - VOLLEDIGE SLIDES EN OVERZICHTELIJKE INSTELLINGEN
 De instellingen zijn verdeeld in drie omlijnde delen: algemene opties,
 opties voor ticker en opties voor uitslagenticker.
