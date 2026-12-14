@@ -7,6 +7,32 @@
     <title>Wedstrijdstand</title>
     <link rel="stylesheet" href="styles.css?v=3">
     <link rel="stylesheet" href="score.css?v=2">
+    <style>
+        .screen-control > label + label { margin-inline-start: 16px; }
+        .fullscreen-help { margin: 0 0 8px; color: var(--secondary-text); }
+        .fullscreen-help:empty { display: none; }
+        .fullscreen-help a { color: inherit; }
+
+        html:fullscreen body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: clamp(8px, 2vmin, 24px);
+        }
+        html:fullscreen .board {
+            max-width: 100%;
+            margin: 0 auto;
+            gap: clamp(8px, 2vmin, 28px);
+        }
+        html:fullscreen #score { font-size: clamp(40px, 15vmin, 200px); }
+        html:fullscreen .team { font-size: clamp(16px, 3.2vmin, 48px); }
+        html:fullscreen .logo {
+            width: clamp(42px, 11vmin, 150px);
+            height: clamp(42px, 11vmin, 150px);
+        }
+    </style>
 </head>
 
 <body>
@@ -24,6 +50,8 @@
     <p id="message" role="status">Wedstrijd laden.</p>
     <div class="screen-control">
         <label><input id="keep-screen-on" type="checkbox" aria-describedby="wake-lock-status"> Scherm aanhouden</label>
+        <label><input id="fullscreen-toggle" type="checkbox" aria-describedby="fullscreen-status" disabled> Volledig scherm</label>
+        <p class="fullscreen-help" id="fullscreen-status" role="status"></p>
         <p id="wake-lock-status" role="status"></p>
     </div>
     <script src="team-names.js?v=2"></script>
@@ -65,6 +93,47 @@
         if (!id || !/^[1-9][0-9]{0,11}$/.test(id)) { $('message').textContent = 'Geef een wedstrijdnummer mee in de URL, bijvoorbeeld score.html?match=2848993.'; } else { refresh(); }
     </script>
     <script src="score-wake-lock.js?v=1"></script>
+    <script>
+        (() => {
+            const checkbox = document.getElementById('fullscreen-toggle');
+            const status = document.getElementById('fullscreen-status');
+            const target = document.documentElement;
+            if (!document.fullscreenEnabled || !target.requestFullscreen || !document.exitFullscreen) {
+                if (window.self !== window.top) {
+                    const link = document.createElement('a');
+                    link.href = location.href;
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    link.textContent = 'Open het scorebord in een eigen tabblad voor volledig scherm.';
+                    status.append(link);
+                } else {
+                    status.textContent = 'Volledig scherm is niet beschikbaar in deze browser.';
+                }
+                return;
+            }
+
+            checkbox.disabled = false;
+            const sync = () => { checkbox.checked = document.fullscreenElement === target; };
+            document.addEventListener('fullscreenchange', sync);
+            sync();
+            checkbox.addEventListener('change', async () => {
+                checkbox.disabled = true;
+                status.textContent = '';
+                try {
+                    if (checkbox.checked && document.fullscreenElement !== target) {
+                        await target.requestFullscreen();
+                    } else if (!checkbox.checked && document.fullscreenElement === target) {
+                        await document.exitFullscreen();
+                    }
+                } catch {
+                    status.textContent = 'Kon niet wisselen naar of uit volledig scherm.';
+                } finally {
+                    sync();
+                    checkbox.disabled = false;
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>
