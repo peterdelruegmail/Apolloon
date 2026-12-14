@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/clubee.php';
+require_once __DIR__ . '/competition-data.php';
 require_once __DIR__ . '/clubs.php';
 require_once __DIR__ . '/ranking-links.php';
 
@@ -35,8 +35,14 @@ function tickerCollectGames(array $node, array &$games, int &$recognised, ?strin
         if ($rankingUrl !== null && preg_match('/^[1-9][0-9]*$/D', (string)($node['competition']['id'] ?? ''))) {
             $gameRanking = preg_replace('~/leagues/[0-9]+/~', '/leagues/' . $node['competition']['id'] . '/', $rankingUrl);
         }
+        $homePic = $node['team1']['pic'] ?? null;
+        $awayPic = $node['team2']['pic'] ?? null;
+        $homeLogo = is_string($homePic) ? logoUrl($homePic) : null;
+        $awayLogo = is_string($awayPic) ? logoUrl($awayPic) : null;
         $games[$id] = ['id' => $id, 'home' => $home, 'away' => $away,
             'homeClub' => $homeClub, 'awayClub' => $awayClub,
+            'homeLogo' => $homeLogo ?? ($games[$id]['homeLogo'] ?? null),
+            'awayLogo' => $awayLogo ?? ($games[$id]['awayLogo'] ?? null),
             'date' => $date, 'time' => !empty($node['time_unknown']) ? '' : substr($node['start_date'], 11, 5),
             'score' => scoreValue($node), 'cancelled' => !empty($node['cancelled']),
             'rankingUrl' => $gameRanking];
@@ -114,7 +120,7 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
     }
     $path = $directory . '/calendar-v3.json';
     $cache = tickerReadCache($path);
-    if ($cache && !empty($cache['rankingLinks']) && ($navigation || !$reload)) return $cache;
+    if ($cache && !empty($cache['rankingLinks']) && !empty($cache['teamLogos']) && ($navigation || !$reload)) return $cache;
     $lock = @fopen($directory . '/calendar.lock', 'c');
     if (!$lock) throw new RuntimeException('De hosting kan de tickercache niet openen.', 503);
     try {
@@ -124,7 +130,7 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
             return $cache;
         }
         $latest = tickerReadCache($path);
-        if ($latest && !empty($latest['rankingLinks']) && !$reload) return $latest;
+        if ($latest && !empty($latest['rankingLinks']) && !empty($latest['teamLogos']) && !$reload) return $latest;
         try {
             $sources = [];
             foreach ($knownSources as $source) {
@@ -153,7 +159,7 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
             }
             $games = array_values($games);
             usort($games, fn($a, $b) => strcmp($a['date'] . $a['time'] . $a['id'], $b['date'] . $b['time'] . $b['id']));
-            $result = ['rankingLinks' => true, 'club' => $club, 'games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+            $result = ['rankingLinks' => true, 'teamLogos' => true, 'club' => $club, 'games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
             tickerWriteCalendar($path, $result);
             $clubs = array_values(array_unique(array_merge(clubDirectory(), array_keys($foundClubs))));
             @file_put_contents(clubDataDirectory() . '/clubs-v1.json', json_encode($clubs, JSON_UNESCAPED_UNICODE), LOCK_EX);
