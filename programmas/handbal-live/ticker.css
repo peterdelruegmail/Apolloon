@@ -63,7 +63,22 @@ main {
 .match {
     display: inline-flex;
     gap: 12px;
-    align-items: baseline
+    align-items: center
+}
+
+.ticker-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px
+}
+
+.ticker-logo {
+    display: block;
+    flex: none;
+    object-fit: contain;
+    padding: 1px;
+    background: #fff;
+    border-radius: 3px
 }
 
 .match time {
