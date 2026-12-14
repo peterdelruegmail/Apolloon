@@ -2,10 +2,14 @@
 import concurrent.futures
 import datetime as dt
 import html
+import io
 import json
 import re
 import urllib.request
 import urllib.error
+from functools import lru_cache
+from urllib.parse import urlsplit
+from PIL import Image, ImageOps
 import ssl
 import time
 import truststore
@@ -107,6 +111,20 @@ def games(source):
             'score': next((v for v in values if re.fullmatch(r'\d+\s*[-–]\s*\d+', v)), None)}
     if not found:
         raise ValueError('Geen herkenbare wedstrijden gevonden voor deze divisie.')
+    def enrich(node):
+        if isinstance(node, dict):
+            game = found.get(str(node.get('id')))
+            if game is not None:
+                add_team_logos(game, node)
+            for child in node.values():
+                if isinstance(child, (dict, list)):
+                    enrich(child)
+        elif isinstance(node, list):
+            for child in node:
+                if isinstance(child, (dict, list)):
+                    enrich(child)
+    for payload in payloads(page):
+        enrich(payload)
     return sorted(found.values(), key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
 
 def live_game(game):
@@ -117,6 +135,7 @@ def live_game(game):
         return str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) and re.fullmatch(r'\d+', str(value)) else None
     a, b = score(data.get('score1')), score(data.get('score2'))
     game = dict(game)
+    add_team_logos(game, data)
     game['score'] = f'{a} - {b}' if a is not None and b is not None else None
     if isinstance(data.get('start_date'), str) and not data.get('date_unknown'):
         # Clubee displays the API wall clock directly, despite its UTC suffix.
@@ -196,3 +215,81 @@ def ticker_text(games):
     return '   •   '.join(f"{g['date'][8:10]}/{g['date'][5:7]} {g['time']}  {display_team_name(g['home'])}  {g['score'] or '—'}  {display_team_name(g['away'])}" for g in games) or 'Geen wedstrijden in het gekozen datumbereik'
 
 
+
+LOGO_SIZE = 22
+_LOGO_HOSTS = {'www.clubee.com', 'clubee.com', 'clubee-websites-prod.s3.eu-central-1.amazonaws.com',
+               'd28kyj1r8oju1l.cloudfront.net'}
+
+
+def team_logo(team):
+    value = team.get('pic') if isinstance(team, dict) else None
+    if not isinstance(value, str) or not value or len(value) > 2048:
+        return None
+    try:
+        parts = urlsplit(value)
+        if (parts.scheme == 'https' and parts.netloc.lower() in _LOGO_HOSTS and parts.path
+                and not any(ord(c) < 33 for c in value)):
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def add_team_logos(game, source):
+    for field, side in (('team1', 'home'), ('team2', 'away')):
+        url = team_logo(source.get(field))
+        if url:
+            game[side + '_logo'] = url
+
+
+class _NoLogoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+@lru_cache(maxsize=256)
+def fetch_logo(url):
+    if not team_logo({'pic': url}):
+        raise ValueError('Ongeldige logo-URL.')
+    context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    opener = urllib.request.build_opener(_NoLogoRedirect(), urllib.request.HTTPSHandler(context=context))
+    with opener.open(url, timeout=4) as response:
+        raw = response.read(512_001)
+    if len(raw) > 512_000:
+        raise ValueError('Logo te groot.')
+    with Image.open(io.BytesIO(raw)) as original:
+        if original.width * original.height > 4_000_000:
+            raise ValueError('Logo te groot.')
+        icon = ImageOps.contain(original.convert('RGBA'), (20, 20), Image.Resampling.LANCZOS)
+    canvas = Image.new('RGBA', (LOGO_SIZE, LOGO_SIZE), 'white')
+    canvas.alpha_composite(icon, ((LOGO_SIZE - icon.width) // 2, (LOGO_SIZE - icon.height) // 2))
+    return canvas
+
+
+def load_ticker_logos(games):
+    urls = dict.fromkeys(url for game in games for key in ('home_logo', 'away_logo')
+                         if (url := game.get(key)))
+    if not urls:
+        return {}
+    def load(url):
+        try:
+            return fetch_logo(url)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        return {url: image for url, image in zip(urls, pool.map(load, urls)) if image is not None}
+
+
+def ticker_parts(games):
+    parts = []
+    for game in games:
+        if parts:
+            parts.append('   •   ')
+        parts.append(f"{game['date'][8:10]}/{game['date'][5:7]} {game['time']}  {display_team_name(game['home'])}")
+        if game.get('home_logo'):
+            parts.append((game['home_logo'],))
+        parts.append(f"  {game['score'] or '—'}  ")
+        if game.get('away_logo'):
+            parts.append((game['away_logo'],))
+        parts.append(display_team_name(game['away']))
+    return tuple(parts) or (ticker_text([]),)

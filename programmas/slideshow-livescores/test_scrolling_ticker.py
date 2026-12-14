@@ -72,5 +72,19 @@ class LongTickerTests(unittest.TestCase):
         self.assertEqual(''.join(chunk for chunk, _ in self.ticker.chunks), 'Nieuwe uitslagen')
 
 
+    def test_logo_is_drawn_after_home_and_before_away(self):
+        home = tk.PhotoImage(master=self.root, width=22, height=22)
+        away = tk.PhotoImage(master=self.root, width=22, height=22)
+        parts = ('Thuis', ('home',), '  20 - 19  ', ('away',), 'Uit')
+        with patch.object(self.canvas, 'winfo_width', return_value=640):
+            self.ticker.render(parts, self.font, 'white', True, 30, 0, 40,
+                               {'home': home, 'away': away})
+        self.assertEqual(self.ticker.chunks[:5][1][0], ('home',))
+        self.assertEqual(self.ticker.chunks[:5][3][0], ('away',))
+        self.assertEqual(self.canvas.itemcget(self.ticker.image_items[0], 'image'), str(home))
+        self.assertGreater(self.canvas.coords(self.ticker.image_items[0])[0], self.canvas.coords(self.ticker.items[0])[0])
+        self.assertLess(self.canvas.coords(self.ticker.image_items[1])[0], self.canvas.coords(self.ticker.items[2])[0])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -70,3 +70,11 @@ Ochtendwedstrijden staan ook bij een uur zonder voorloopnul in de juiste volgord
 Vervang voor deze update de executable. Je bestaande settings.ini,
 competitions.json en afbeeldingen kunnen blijven staan. De bestaande bibliotheken
 in requirements.txt volstaan; er zijn geen extra afhankelijkheden.
+
+
+## Ploeglogo’s in de uitslagenticker
+
+De bovenste ticker gebruikt kleine Clubee-logo’s: het thuislogo staat na de
+thuisploeg, het uitlogo vóór de uitploeg. Als een logo ontbreekt blijft de
+ploegnaam leesbaar. De onderste tekstticker en het ingestelde verversingsinterval
+blijven ongewijzigd. Bewaar bij een update je eigen `settings.ini` en afbeeldingen.

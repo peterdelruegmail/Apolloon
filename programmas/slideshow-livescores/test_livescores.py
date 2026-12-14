@@ -224,5 +224,27 @@ class TeamNameTests(unittest.TestCase):
         self.assertEqual(match['away'], 'Gent (U16)')
 
 
+class TickerLogoTests(unittest.TestCase):
+    def test_logo_order_matches_web_ticker(self):
+        match = game('1', home='Thuis', away='Uit')
+        match.update(home_logo='home.png', away_logo='away.png')
+        parts = livescores.ticker_parts([match])
+        self.assertTrue(parts[0].endswith('Thuis'))
+        self.assertEqual(parts[1], ('home.png',))
+        self.assertEqual(parts[-2:], (('away.png',), 'Uit'))
+        plain = dict(match, home_logo=None, away_logo=None)
+        self.assertEqual(''.join(livescores.ticker_parts([plain])), livescores.ticker_text([plain]))
+
+    def test_only_approved_image_hosts_and_one_load_per_url(self):
+        url = 'https://clubee-websites-prod.s3.eu-central-1.amazonaws.com/x.png'
+        bad = 'https://www.clubee.com@example.org/x.png'
+        match = {}
+        livescores.add_team_logos(match, {'team1': {'pic': url}, 'team2': {'pic': bad}})
+        self.assertEqual(match, {'home_logo': url})
+        with patch.object(livescores, 'fetch_logo', return_value='image') as load:
+            self.assertEqual(livescores.load_ticker_logos([match, match]), {url: 'image'})
+            load.assert_called_once_with(url)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -188,7 +188,7 @@ class Settings:
             field(row, label, 'Ticker', key)
             ttk.Button(panel, text='Kiezen.', command=lambda k=key: self.choose_color(k)).grid(row=row, column=2, padx=(8, 0))
         self.values[('LiveScores', 'Enabled')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'Enabled'))
-        ttk.Checkbutton(panel, text="Uitslagenticker bovenaan tonen (zonder logo's)", variable=self.values[('LiveScores', 'Enabled')]).grid(row=14, column=1, sticky='w', pady=6)
+        ttk.Checkbutton(panel, text="Uitslagenticker bovenaan tonen", variable=self.values[('LiveScores', 'Enabled')]).grid(row=14, column=1, sticky='w', pady=6)
         period = ttk.LabelFrame(panel, text='Wedstrijden en periode', padding=14)
         period.grid(row=15, column=0, columnspan=3, sticky='ew', pady=10)
         period.columnconfigure(0, weight=1)
@@ -451,6 +451,8 @@ class Slideshow:
         self.live_bg = self.canvas.create_rectangle(0, 0, 0, 0, outline='')
         self.live_renderer = ScrollingTicker(self.canvas)
         self.live_text = 'Kies een divisie in de instellingen'
+        self.live_details = ''
+        self.live_images = {}
         self.live_x = 0.0
         self.live_queue = queue.Queue()
         self.live_busy = False
@@ -537,6 +539,8 @@ class Slideshow:
                 self.live_last = 0
                 self.live_checked = None
                 self.live_text = 'Uitslagen laden.'
+                self.live_details = ''
+                self.live_images = {}
             previous_text = self.text
             self.text = conf.get('Ticker', 'Text').strip()
             if previous_text != self.text:
@@ -591,10 +595,13 @@ class Slideshow:
                 self.canvas.coords(item, self.x + i * pitch, h - self.height // 2)
 
     def position_live(self):
+        text = (self.live_text,) if isinstance(self.live_text, str) else self.live_text
+        if self.live_details:
+            text += (self.live_details,)
         self.live_x = self.live_renderer.render(
-            self.live_text, ('Arial', self.live_fontsize, 'bold'),
+            text, ('Arial', self.live_fontsize, 'bold'),
             self.live_color, self.live_enabled, self.gap,
-            self.live_x, self.live_height // 2)
+            self.live_x, self.live_height // 2, self.live_images)
         self.live_pitch = self.live_renderer.pitch
 
     def refresh_live(self, now):
@@ -605,16 +612,17 @@ class Slideshow:
                 if error:
                     self.settings.connection_error('Scores ophalen', error)
                     stamp = self.live_checked or 'geen'
-                    self.live_text = self.live_text.split('   |   ')[0] + '   |   Verbinding mislukt'
+                    self.live_details = '   |   Verbinding mislukt'
                     if self.live_show_check:
-                        self.live_text += ' - laatste controle: ' + stamp
+                        self.live_details += ' - laatste controle: ' + stamp
                     self.settings.live_status.set('Scores niet bijgewerkt: ' + error)
                 else:
-                    games, failures = result
+                    games, failures, logos = result
                     self.live_checked = dt.datetime.now().strftime('%H:%M:%S')
-                    self.live_text = livescores.ticker_text(games)
-                    if self.live_show_check:
-                        self.live_text += '   |   Controle: ' + self.live_checked
+                    self.live_text = livescores.ticker_parts(games)
+                    self.live_images = {url: ImageTk.PhotoImage(image, master=self.canvas)
+                                        for url, image in logos.items()}
+                    self.live_details = ('   |   Controle: ' + self.live_checked) if self.live_show_check else ''
                     self.settings.live_status.set(f'{len(games)} wedstrijden - controle {self.live_checked}' + (f' - {failures} scores niet bijgewerkt' if failures else ''))
                 self.position_live()
         except queue.Empty:
@@ -628,16 +636,21 @@ class Slideshow:
             start, end = [(dt.datetime.strptime(v, '%d/%m/%Y').date() if v else dt.date.today()).isoformat() for v in (self.live_start, self.live_end)]
         except ValueError:
             self.live_text = 'Ongeldige datum - gebruik DD/MM/JJJJ'
+            self.live_details = ''
             return
         signature = (self.live_source, start, end, self.live_club, self.live_club_first)
         if getattr(self, 'live_date_signature', None) != signature:
             self.live_date_signature = signature
             self.live_text = 'Uitslagen laden.'
+            self.live_details = ''
+            self.live_images = {}
         generation = self.live_generation
         self.live_busy = True
         def worker():
             try:
-                self.live_queue.put((generation, livescores.load_scores(*signature), None))
+                games, failures = livescores.load_scores(*signature)
+                logos = livescores.load_ticker_logos(games)
+                self.live_queue.put((generation, (games, failures, logos), None))
             except Exception as exc:
                 self.live_queue.put((generation, None, str(exc)))
         threading.Thread(target=worker, daemon=True).start()
