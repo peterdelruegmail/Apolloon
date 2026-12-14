@@ -41,7 +41,7 @@ py -m PyInstaller --onefile --windowed --name Slideshow-livescores slideshow.py
 
 Kopieer `competitions.json` en `settings.ini` naast de exe in de map `dist`. Plaats daar ook de afbeeldingsmap of kies je eigen map via de instellingen.
 
-## Herstel lange uitslagenticker (v8)
+## Uitslagenticker
 
 De uitslagenticker tekent alleen de zichtbare korte tekststukken. Dit voorkomt
 het stilvallen van lange lijsten met alle Apolloon-wedstrijden wanneer Windows
@@ -49,17 +49,12 @@ een ver naar links verschoven tekst niet meer correct tekent. De volledige
 wedstrijdlijst blijft behouden. Letterbreedtes worden alleen bij gewijzigde
 tekst of letterinstellingen opnieuw berekend.
 
-Werk bij door de nieuwe executable te vervangen, of pak het v8-pakket uit in
-een nieuwe map en kopieer je bestaande settings.ini ernaartoe. Bewaar je eigen
-afbeeldingen en competitions.json. De bestaande Python-bibliotheken in
-requirements.txt volstaan; er zijn geen extra bibliotheken nodig.
-
 Bij HBC Apolloon Spurs vervalt ook het voorvoegsel HBC, inclusief bij jeugdploegen.
 
 Ploegnamen worden in de ticker getoond zonder de laatste afsluitende
 haakjesgroep, bijvoorbeeld Apolloon Spurs (M) wordt Apolloon Spurs.
 
-## Betrouwbaarheid uitslagen en planning (v10)
+## Uitslagen en planning
 
 Een uitslag verschijnt alleen als Clubee beide scores doorgeeft. Een ontbrekende
 score wordt niet meer door nul vervangen; een expliciete 0-0 blijft zichtbaar.
@@ -67,9 +62,11 @@ Bij een verplaatsing neemt de ticker datum en uur samen over uit de wedstrijdbro
 Wedstrijden die daardoor buiten de gekozen periode vallen, verdwijnen uit de lijst.
 Ochtendwedstrijden staan ook bij een uur zonder voorloopnul in de juiste volgorde.
 
-Vervang voor deze update de executable. Je bestaande settings.ini,
-competitions.json en afbeeldingen kunnen blijven staan. De bestaande bibliotheken
-in requirements.txt volstaan; er zijn geen extra afhankelijkheden.
+## Bijwerken
+
+Download de nieuwste executable via de releaselink in de README van de repository.
+Vervang alleen Slideshow-livescores.exe. Bewaar je eigen settings.ini,
+competitions.json en afbeeldingen.
 
 
 ## Ploeglogo’s in de uitslagenticker

@@ -135,7 +135,6 @@ De overige opmaak staat in afzonderlijke CSS-bestanden:
 - index.css: competitieformulier en wedstrijdkaarten.
 - score.css: losse scorepagina en mobiele weergave.
 - ticker.css: bewegende wedstrijdbalk.
-- ticker-voorbeeld.css: voorbeeldpagina en iframe-afmetingen.
 - wedstrijdblad.css: wedstrijdblad en afdrukweergave.
 - ranking/standings.css: rangschikking.
 

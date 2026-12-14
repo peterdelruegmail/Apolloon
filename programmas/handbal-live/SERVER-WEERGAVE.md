@@ -4,9 +4,9 @@ De bestaande adressen index.html en ticker.html blijven bestaan. PHP haalt de co
 
 De competitieparser leest het uur zowel naast de datum als uit het aparte kickoffveld bij geplande wedstrijden. Beide verschijnen na de datum in de wedstrijdkaart; een aftraptijd wordt niet als score gelezen.
 
-Upload de volledige gewijzigde set samen, inclusief de nieuwe CSS-bestanden. De bestaande JSON-adressen blijven beschikbaar voor andere pagina's en koppelingen. De productie-workflow publiceert pas na samenvoegen met main.
+Upload de volledige gewijzigde set samen, inclusief de nieuwe CSS-bestanden. De JSON-adressen api.php, match.php en competitions.php blijven beschikbaar voor andere pagina's en koppelingen. Het oude tickeradres club-ticker.php is verwijderd; de ticker gebruikt view.php?view=ticker. De productie-workflow publiceert pas na samenvoegen met main.
 
-De opmaak staat volledig in CSS-bestanden: `styles.css` voor gedeelde kleuren, `index.css`, `score.css`, `ticker.css`, `ticker-voorbeeld.css`, `wedstrijdblad.css` en `ranking/standings.css` voor de pagina's. JavaScript geeft alleen de berekende animatiepositie aan de ticker door via de CSS-variabele `--ticker-offset`. De HTML-download van het wedstrijdblad neemt de geladen stylesheet en weergegeven inhoud mee voor offline gebruik; er is geen afzonderlijke kopie van de opmaak of rapportgenerator meer.
+De opmaak staat volledig in CSS-bestanden: `styles.css` voor gedeelde kleuren, `index.css`, `score.css`, `ticker.css`, `wedstrijdblad.css` en `ranking/standings.css` voor de pagina's. JavaScript geeft alleen de berekende animatiepositie aan de ticker door via de CSS-variabele `--ticker-offset`. De HTML-download van het wedstrijdblad neemt de geladen stylesheet en weergegeven inhoud mee voor offline gebruik; er is geen afzonderlijke kopie van de opmaak of rapportgenerator meer.
 
 Vereisten blijven PHP 8 met cURL en DOM/XML, uitgaande HTTPS en een schrijfbare tijdelijke map. De cache blijft buiten de webmap. De server geeft geen Clubee-parserdiagnostiek meer door aan bezoekers.
 
