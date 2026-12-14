@@ -1,0 +1,43 @@
+name: Publish Slideshow v13 release
+on:
+  push:
+    branches: [codex/publish-slideshow-v13]
+    paths: [.github/workflows/publish-slideshow-v13.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET: 74d5708e4bc978add24db0b3fb038399ae33353c
+      BUILD_SHA: cf185a3467eb81d0283595191afb1cd8d83f2de5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify that the tested build matches main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$TARGET" origin/main
+          git cat-file -e "$BUILD_SHA^{commit}" || git fetch origin "$BUILD_SHA"
+          git diff --exit-code "$TARGET" "$BUILD_SHA" -- programmas/slideshow-livescores
+      - name: Get the successful Windows build
+        run: |
+          gh run download 49286066515 --repo "$GITHUB_REPOSITORY" --name Slideshow-livescores-v13 --dir dist
+          unzip -t dist/Slideshow-livescores-v13.zip
+          unzip -p dist/Slideshow-livescores-v13.zip Slideshow-livescores.exe > dist/Slideshow-livescores.exe
+          test "$(head -c 2 dist/Slideshow-livescores.exe)" = MZ
+      - name: Publish the release with both downloads
+        run: |
+          cat > dist/release-notes.md <<'NOTES'
+          In de bovenste uitslagenticker staat het thuislogo achter de thuisploeg en het uitlogo vóór de uitploeg. Via **Ploeglogo’s tonen** kun je de logo’s uitschakelen; dan worden ze niet gedownload. De onderste tekstticker en je ingestelde verversingsinterval blijven behouden.
+
+          **Bijwerken:** vervang alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, competitielijst en afbeeldingen. Voor een nieuwe installatie kun je de volledige zip uitpakken.
+
+          De geautomatiseerde Windows-tests en de Windows-build zijn geslaagd. De weergave op het zaalscherm is nog niet getest.
+          NOTES
+          gh release create slideshow-v13 dist/Slideshow-livescores-v13.zip dist/Slideshow-livescores.exe --repo "$GITHUB_REPOSITORY" --target "$TARGET" --title "Slideshow v13 – instelbare ploeglogo’s" --notes-file dist/release-notes.md --latest
+          gh release view slideshow-v13 --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets,tagName
