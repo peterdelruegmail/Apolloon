@@ -54,8 +54,10 @@ function viewTeam(array $game, string $side): string {
         . '<div>' . viewEscape(displayTeamName($game[$side])) . '</div></div>';
 }
 function viewTickerTeam(array $game, string $side): string {
-    return '<span class="ticker-team">' . viewTeamImage($game, $side, true)
-        . '<span>' . viewEscape(displayTeamName($game[$side])) . '</span></span>';
+    $name = '<span>' . viewEscape(displayTeamName($game[$side])) . '</span>';
+    $image = viewTeamImage($game, $side, true);
+    return '<span class="ticker-team">'
+        . ($side === 'home' ? $name . $image : $image . $name) . '</span>';
 }
 function viewRankingLink(?string $url): string {
     $url = $url === null ? null : competitionRankingUrl($url);
