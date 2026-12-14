@@ -293,3 +293,8 @@ def ticker_parts(games):
             parts.append((game['away_logo'],))
         parts.append(display_team_name(game['away']))
     return tuple(parts) or (ticker_text([]),)
+
+
+def load_ticker_scores(show_logos, *selection):
+    games, failures = load_scores(*selection)
+    return games, failures, load_ticker_logos(games) if show_logos else {}

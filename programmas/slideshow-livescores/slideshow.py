@@ -21,7 +21,7 @@ EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 DEFAULTS = {
     'LiveScores': {'Enabled': 'true', 'Source': '', 'Division': '', 'Club': livescores.DEFAULT_CLUB,
                    'ClubFirst': 'false', 'Start': '', 'End': '',
-                   'Height': '80', 'FontSize': '32', 'Speed': '90', 'RefreshSeconds': '30', 'ShowCheckTime': 'false',
+                   'Height': '80', 'FontSize': '32', 'Speed': '90', 'RefreshSeconds': '30', 'ShowCheckTime': 'false', 'ShowLogos': 'true',
                    'TextColor': '#FFFFFF', 'BackgroundColor': '#6C3175'},
     'Slideshow': {'ImageFolder': 'Images', 'DisplaySeconds': '10', 'RandomOrder': 'false',
                   'Fit': 'contain', 'Monitor': ''},
@@ -188,7 +188,13 @@ class Settings:
             field(row, label, 'Ticker', key)
             ttk.Button(panel, text='Kiezen.', command=lambda k=key: self.choose_color(k)).grid(row=row, column=2, padx=(8, 0))
         self.values[('LiveScores', 'Enabled')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'Enabled'))
-        ttk.Checkbutton(panel, text="Uitslagenticker bovenaan tonen", variable=self.values[('LiveScores', 'Enabled')]).grid(row=14, column=1, sticky='w', pady=6)
+        live_options = ttk.Frame(panel)
+        live_options.grid(row=14, column=1, sticky='w', pady=6)
+        ttk.Checkbutton(live_options, text='Uitslagenticker bovenaan tonen',
+                        variable=self.values[('LiveScores', 'Enabled')]).pack(side='left')
+        self.values[('LiveScores', 'ShowLogos')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ShowLogos'))
+        ttk.Checkbutton(live_options, text='Ploeglogo’s tonen',
+                        variable=self.values[('LiveScores', 'ShowLogos')]).pack(side='left', padx=(16, 0))
         period = ttk.LabelFrame(panel, text='Wedstrijden en periode', padding=14)
         period.grid(row=15, column=0, columnspan=3, sticky='ew', pady=10)
         period.columnconfigure(0, weight=1)
@@ -525,6 +531,7 @@ class Slideshow:
             self.live_speed = max(0, conf.getfloat('LiveScores', 'Speed'))
             self.live_refresh = max(15, conf.getfloat('LiveScores', 'RefreshSeconds'))
             self.live_show_check = conf.getboolean('LiveScores', 'ShowCheckTime')
+            self.live_show_logos = conf.getboolean('LiveScores', 'ShowLogos')
             self.live_source = conf.get('LiveScores', 'Source')
             self.live_club = conf.get('LiveScores', 'Club')
             self.live_club_first = conf.getboolean('LiveScores', 'ClubFirst')
@@ -532,7 +539,8 @@ class Slideshow:
             self.live_end = conf.get('LiveScores', 'End')
             self.live_color = conf.get('LiveScores', 'TextColor')
             self.canvas.itemconfigure(self.live_bg, fill=conf.get('LiveScores', 'BackgroundColor'))
-            signature = (self.live_source, self.live_start, self.live_end, self.live_club, self.live_club_first)
+            signature = (self.live_source, self.live_start, self.live_end, self.live_club,
+                         self.live_club_first, self.live_show_logos)
             if signature != self.live_signature:
                 self.live_generation += 1
                 self.live_signature = signature
@@ -645,12 +653,11 @@ class Slideshow:
             self.live_details = ''
             self.live_images = {}
         generation = self.live_generation
+        show_logos = self.live_show_logos
         self.live_busy = True
         def worker():
             try:
-                games, failures = livescores.load_scores(*signature)
-                logos = livescores.load_ticker_logos(games)
-                self.live_queue.put((generation, (games, failures, logos), None))
+                self.live_queue.put((generation, livescores.load_ticker_scores(show_logos, *signature), None))
             except Exception as exc:
                 self.live_queue.put((generation, None, str(exc)))
         threading.Thread(target=worker, daemon=True).start()

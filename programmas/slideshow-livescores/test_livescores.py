@@ -156,6 +156,8 @@ class SettingsChoiceTests(unittest.TestCase):
             settings.root.withdraw()
             try:
                 self.assertIn(livescores.CLUB_LABEL, settings.divisions)
+                self.assertTrue(settings.values[('LiveScores', 'ShowLogos')].get())
+                settings.values[('LiveScores', 'ShowLogos')].set(False)
                 self.assertEqual(settings.values[('LiveScores', 'Club')].get(), livescores.DEFAULT_CLUB)
                 self.assertEqual(settings.club_box.get(), 'Apolloon Spurs')
                 self.assertIn('Apolloon Spurs', settings.club_box['values'])
@@ -196,6 +198,7 @@ class SettingsChoiceTests(unittest.TestCase):
             try:
                 self.assertEqual(restored.values[('LiveScores', 'Source')].get(), items[0]['source'])
                 self.assertEqual(restored.division_choice.get(), 'Testreeks')
+                self.assertFalse(restored.values[('LiveScores', 'ShowLogos')].get())
                 self.assertEqual(restored.values[('LiveScores', 'Club')].get(), 'Aalst')
                 self.assertTrue(restored.values[('LiveScores', 'ClubFirst')].get())
                 self.assertIn(livescores.CLUB_LABEL, restored.divisions)
@@ -244,6 +247,15 @@ class TickerLogoTests(unittest.TestCase):
         with patch.object(livescores, 'fetch_logo', return_value='image') as load:
             self.assertEqual(livescores.load_ticker_logos([match, match]), {url: 'image'})
             load.assert_called_once_with(url)
+
+    def test_logo_option_disables_image_downloads(self):
+        games = [game('1')]
+        with patch.object(livescores, 'load_scores', return_value=(games, 0)), \
+             patch.object(livescores, 'load_ticker_logos', return_value={'url': 'image'}) as logos:
+            self.assertEqual(livescores.load_ticker_scores(False, 'club'), (games, 0, {}))
+            logos.assert_not_called()
+            self.assertEqual(livescores.load_ticker_scores(True, 'club'), (games, 0, {'url': 'image'}))
+            logos.assert_called_once_with(games)
 
 
 if __name__ == '__main__':
