@@ -123,7 +123,10 @@ class CollectionTests(unittest.TestCase):
             self.assertIn("Versie wedstrijdcontrole: " + check.VERSION, report)
             self.assertIn("Versie wedstrijdcontrole: " + check.VERSION,
                           Path(output, "rapport.html").read_text(encoding="utf-8"))
-            mail.assert_called_once_with(report, check.arguments([]).recipient)
+            mail.assert_called_once()
+            text, recipient, markup = mail.call_args.args
+            self.assertEqual((text, recipient), (report, check.arguments([]).recipient))
+            self.assertIn("ONVOLLEDIGE CONTROLE", markup)
 
     def test_source_failures_still_produce_an_incomplete_report_without_mail(self):
         with tempfile.TemporaryDirectory() as output, \

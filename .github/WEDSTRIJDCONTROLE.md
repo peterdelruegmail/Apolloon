@@ -18,9 +18,9 @@ De controle verandert niets in Clubee of Twizzit.
 ## Versie herkennen
 
 De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
-De huidige versie is **1.1.1**: de ingebouwde GitHub-planning is uitgeschakeld
-om dubbele rapporten naast FastCron te voorkomen. Het onderwerp van iedere e-mail eindigt
-op `- v1.1.1`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+De huidige versie is **1.2.0**: de afwijkingen staan in één chronologische lijst, met
+Clubee en Twizzit naast elkaar in de e-mail en het HTML-rapport. Het onderwerp van iedere e-mail eindigt
+op `- v1.2.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
 staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
 Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
 uitgevoerde code terug te vinden is.
@@ -68,6 +68,10 @@ Na succesvolle SMTP-overdracht moet ontvangst nog in de inbox worden gecontrolee
 Elke uitvoering bewaart rapport.txt en rapport.html als workflowartifact
 wedstrijdcontrole gedurende 30 dagen, ook wanneer ophalen of verzenden mislukt.
 Ook zonder verschillen wordt bij een geplande uitvoering een rapport verstuurd.
+De e-mail bevat zowel HTML als platte tekst. De tabel markeert afwijkende datums,
+uren en locaties, en benoemt welke bron geen kandidaat geeft. Een onzekere
+koppeling krijgt een aparte melding. Bij een datumverschil bepaalt de vroegste
+bekende datum en tijd uit beide bronnen de positie in de lijst.
 Een onvolledige broncontrole krijgt een duidelijke foutmelding en een mislukte
 workflowstatus; het gedeeltelijke rapport wordt wel per e-mail aangeboden als SMTP werkt.
 

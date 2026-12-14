@@ -1,4 +1,15 @@
-.calendar-report {
-  white-space: pre-wrap;
-  font: 15px/1.5 sans-serif;
+body {
+  margin: 0;
+  padding: 16px;
+  background: #fff;
+}
+.calendar-report a {
+  color: #44276e;
+}
+.calendar-report tr {
+  break-inside: avoid;
+}
+@media (max-width: 480px) {
+  body { padding: 5px; }
+  .calendar-report table { font-size: 13px; }
 }
