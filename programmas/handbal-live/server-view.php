@@ -38,17 +38,24 @@ function viewOptions(array $competitions, string $source): string {
     }
     return $html;
 }
-function viewTeam(array $game, string $side): string {
-    $html = '<div class="match-team">';
+function viewTeamImage(array $game, string $side, bool $ticker = false): string {
     $logo = $game[$side . 'Logo'] ?? '';
     $parts = is_string($logo) ? parse_url($logo) : false;
-    if ($parts && ($parts['scheme'] ?? '') === 'https' && !isset($parts['user']) && !isset($parts['pass'])
-        && in_array($parts['host'] ?? '', ['www.clubee.com', 'clubee.com',
-            'clubee-websites-prod.s3.eu-central-1.amazonaws.com', 'd28kyj1r8oju1l.cloudfront.net'], true)) {
-        $html .= '<img loading="lazy" src="' . viewEscape($logo) . '" alt="'
-            . viewEscape('Logo ' . displayTeamName($game[$side])) . '">';
-    }
-    return $html . '<div>' . viewEscape(displayTeamName($game[$side])) . '</div></div>';
+    if (!$parts || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass'])
+        || !in_array($parts['host'] ?? '', ['www.clubee.com', 'clubee.com',
+            'clubee-websites-prod.s3.eu-central-1.amazonaws.com', 'd28kyj1r8oju1l.cloudfront.net'], true)) return '';
+    $src = ' src="' . viewEscape($logo) . '"';
+    if ($ticker) return '<img class="ticker-logo" width="22" height="22" decoding="async"' . $src . ' alt="">';
+    return '<img loading="lazy"' . $src . ' alt="'
+        . viewEscape('Logo ' . displayTeamName($game[$side])) . '">';
+}
+function viewTeam(array $game, string $side): string {
+    return '<div class="match-team">' . viewTeamImage($game, $side)
+        . '<div>' . viewEscape(displayTeamName($game[$side])) . '</div></div>';
+}
+function viewTickerTeam(array $game, string $side): string {
+    return '<span class="ticker-team">' . viewTeamImage($game, $side, true)
+        . '<span>' . viewEscape(displayTeamName($game[$side])) . '</span></span>';
 }
 function viewRankingLink(?string $url): string {
     $url = $url === null ? null : competitionRankingUrl($url);
@@ -81,8 +88,8 @@ function viewTicker(array $games): string {
         if (!empty($game['notUpdated'])) $score .= ' (niet bijgewerkt)';
         $html .= '<span class="match"><time datetime="' . viewEscape($game['date']) . '">'
             . viewEscape(substr($game['date'], 8, 2) . '/' . substr($game['date'], 5, 2) . ' ' . ($game['time'] ?? ''))
-            . '</time><span>' . viewEscape(displayTeamName($game['home'])) . '</span><strong class="score">'
-            . viewEscape($score) . '</strong><span>' . viewEscape(displayTeamName($game['away'])) . '</span></span>';
+            . '</time>' . viewTickerTeam($game, 'home') . '<strong class="score">'
+            . viewEscape($score) . '</strong>' . viewTickerTeam($game, 'away') . '</span>';
     }
     return $html;
 }
