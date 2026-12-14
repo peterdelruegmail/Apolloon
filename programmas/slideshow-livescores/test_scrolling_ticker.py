@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 import tkinter as tk
+from PIL import Image
 from scrolling_ticker import ScrollingTicker
 
 
@@ -73,17 +74,33 @@ class LongTickerTests(unittest.TestCase):
 
 
     def test_logo_is_drawn_after_home_and_before_away(self):
-        home = tk.PhotoImage(master=self.root, width=22, height=22)
-        away = tk.PhotoImage(master=self.root, width=22, height=22)
+        home = Image.new('RGBA', (100, 100), 'red')
+        away = Image.new('RGBA', (100, 100), 'blue')
         parts = ('Thuis', ('home',), '  20 - 19  ', ('away',), 'Uit')
         with patch.object(self.canvas, 'winfo_width', return_value=640):
             self.ticker.render(parts, self.font, 'white', True, 30, 0, 40,
                                {'home': home, 'away': away})
         self.assertEqual(self.ticker.chunks[:5][1][0], ('home',))
         self.assertEqual(self.ticker.chunks[:5][3][0], ('away',))
-        self.assertEqual(self.canvas.itemcget(self.ticker.image_items[0], 'image'), str(home))
+        self.assertEqual(self.canvas.itemcget(self.ticker.image_items[0], 'image'), str(self.ticker.images['home']))
         self.assertGreater(self.canvas.coords(self.ticker.image_items[0])[0], self.canvas.coords(self.ticker.items[0])[0])
         self.assertLess(self.canvas.coords(self.ticker.image_items[1])[0], self.canvas.coords(self.ticker.items[2])[0])
+
+    def test_logo_height_tracks_font_and_keeps_aspect_ratio(self):
+        images = {'wide': Image.new('RGBA', (200, 100), 'red')}
+        parts = (('wide',), 'Uitslag')
+        for size in (12, 32, 48):
+            self.ticker.render(parts, ('Arial', size, 'bold'), 'white', True,
+                               30, 0, 40, images)
+            height = self.ticker.font.metrics('linespace')
+            logo = self.ticker.images['wide']
+            self.assertEqual(logo.height(), height)
+            self.assertEqual(logo.width(), height * 2)
+            self.assertEqual(self.ticker.offsets[1], logo.width() + 4)
+        prepared = self.ticker.images['wide']
+        self.ticker.render(parts, ('Arial', 48, 'bold'), 'white', True,
+                           30, -10, 40, images)
+        self.assertIs(self.ticker.images['wide'], prepared)
 
 
 if __name__ == '__main__':

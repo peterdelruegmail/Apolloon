@@ -74,5 +74,7 @@ competitions.json en afbeeldingen.
 De bovenste ticker gebruikt kleine Clubee-logo’s: het thuislogo staat na de
 thuisploeg, het uitlogo vóór de uitploeg. Als een logo ontbreekt blijft de
 ploegnaam leesbaar. Met **Ploeglogo’s tonen** zet je de afbeeldingen aan of uit.
+De logohoogte volgt de gemeten hoogte van het lettertype, inclusief Windows-schaling.
+Bij een andere lettergrootte worden de logo’s opnieuw geschaald met behoud van hun beeldverhouding.
 Uitgeschakeld worden de logobestanden niet opgehaald. De onderste tekstticker en het ingestelde verversingsinterval
 blijven ongewijzigd. Bewaar bij een update je eigen `settings.ini` en afbeeldingen.

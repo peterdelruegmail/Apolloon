@@ -8,10 +8,10 @@ Broncode en gebruiksinstructies voor de webtoepassing en Windows-slideshow.
 
 ## Windows-download
 
-[Download Slideshow met livescores v13 via GitHub Releases](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v13).
+[Download Slideshow met livescores v14 via GitHub Releases](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v14).
 
-**Nieuwe installatie:** pak `Slideshow-livescores-v13.zip` uit, start `Slideshow-livescores.exe` en kies je afbeeldingsmap, competitie en periode. Python installeren is niet nodig.
+**Nieuwe installatie:** pak `Slideshow-livescores-v14.zip` uit, start `Slideshow-livescores.exe` en kies je afbeeldingsmap, competitie en periode. Python installeren is niet nodig.
 
-**Bijwerken:** vervang alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, `competitions.json` en afbeeldingen. In v13 bepaal je met **Ploeglogo’s tonen** of de bovenste uitslagenticker logo’s weergeeft.
+**Bijwerken:** vervang alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, `competitions.json` en afbeeldingen. In v14 volgen de ploeglogo’s in de bovenste uitslagenticker de lettergrootte.
 
 De broncode en benodigde tekstbestanden staan in deze mappen; de Windows-exe staat bij de release. Dubbele lokale zipbestanden zijn niet opgenomen.

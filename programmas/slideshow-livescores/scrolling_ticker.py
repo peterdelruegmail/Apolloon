@@ -1,6 +1,7 @@
 """Draw long tickers using short text items near the visible canvas."""
 from bisect import bisect_right
 from tkinter import font as tkfont
+from PIL import Image, ImageTk
 
 
 class ScrollingTicker:
@@ -21,6 +22,16 @@ class ScrollingTicker:
         if signature == self.signature:
             return
         self.font = tkfont.Font(root=self.canvas, font=font)
+        # Tk font sizes are points: use the measured pixel height so logos
+        # follow both the selected font size and Windows display scaling.
+        height = max(1, self.font.metrics('linespace'))
+        self.images = {}
+        for key, original in (images or {}).items():
+            width = max(1, round(original.width * height / original.height))
+            icon = original.resize((width, height), Image.Resampling.LANCZOS)
+            background = Image.new('RGBA', icon.size, 'white')
+            background.alpha_composite(icon)
+            self.images[key] = ImageTk.PhotoImage(background, master=self.canvas)
         self.chunks, self.offsets = [], []
         self.width = 0
         # Windows stops drawing a single long text item correctly after its
@@ -37,8 +48,9 @@ class ScrollingTicker:
             chunk = pending.pop(0)
             if isinstance(chunk, tuple):
                 self.offsets.append(self.width)
-                self.chunks.append((chunk, 26))
-                self.width += 26
+                width = self.images[chunk[0]].width() + 4
+                self.chunks.append((chunk, width))
+                self.width += width
                 continue
             width = self.font.measure(chunk)
             if width > 2048 and len(chunk) > 1:
@@ -72,7 +84,7 @@ class ScrollingTicker:
         text_visible, image_visible = [], []
         for chunk, left in visible:
             if isinstance(chunk, tuple):
-                image_visible.append((images[chunk[0]], left + 2))
+                image_visible.append((self.images[chunk[0]], left + 2))
             else:
                 text_visible.append((chunk, left))
         while len(self.image_items) < len(image_visible):

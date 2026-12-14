@@ -628,8 +628,7 @@ class Slideshow:
                     games, failures, logos = result
                     self.live_checked = dt.datetime.now().strftime('%H:%M:%S')
                     self.live_text = livescores.ticker_parts(games)
-                    self.live_images = {url: ImageTk.PhotoImage(image, master=self.canvas)
-                                        for url, image in logos.items()}
+                    self.live_images = logos
                     self.live_details = ('   |   Controle: ' + self.live_checked) if self.live_show_check else ''
                     self.settings.live_status.set(f'{len(games)} wedstrijden - controle {self.live_checked}' + (f' - {failures} scores niet bijgewerkt' if failures else ''))
                 self.position_live()

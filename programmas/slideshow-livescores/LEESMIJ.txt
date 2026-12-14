@@ -1,3 +1,8 @@
+VERSIE 14 - LOGOHOOGTE VOLGT LETTERGROOTTE
+Ploeglogo's in de bovenste ticker zijn even hoog als het gemeten lettertype.
+De beeldverhouding blijft behouden. Een andere lettergrootte past ook de logo's aan.
+Vervang Slideshow-livescores.exe en bewaar settings.ini, competitions.json en afbeeldingen.
+
 VERSIE 12 - CLUBNAAM IN DE KEUZELIJST
 De clubdropdown toont Apolloon Spurs zonder HBC, alfabetisch onder A.
 De interne clubnaam blijft behouden voor de wedstrijdselectie en instellingen.

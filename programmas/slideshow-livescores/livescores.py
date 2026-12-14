@@ -216,7 +216,6 @@ def ticker_text(games):
 
 
 
-LOGO_SIZE = 22
 _LOGO_HOSTS = {'www.clubee.com', 'clubee.com', 'clubee-websites-prod.s3.eu-central-1.amazonaws.com',
                'd28kyj1r8oju1l.cloudfront.net'}
 
@@ -260,10 +259,9 @@ def fetch_logo(url):
     with Image.open(io.BytesIO(raw)) as original:
         if original.width * original.height > 4_000_000:
             raise ValueError('Logo te groot.')
-        icon = ImageOps.contain(original.convert('RGBA'), (20, 20), Image.Resampling.LANCZOS)
-    canvas = Image.new('RGBA', (LOGO_SIZE, LOGO_SIZE), 'white')
-    canvas.alpha_composite(icon, ((LOGO_SIZE - icon.width) // 2, (LOGO_SIZE - icon.height) // 2))
-    return canvas
+        # Keep enough detail for larger ticker fonts; final sizing happens
+        # on the UI thread using the actual Tk font metrics.
+        return ImageOps.contain(original.convert('RGBA'), (512, 512), Image.Resampling.LANCZOS)
 
 
 def load_ticker_logos(games):
