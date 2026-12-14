@@ -74,6 +74,6 @@ async function refresh() {
     statusElement.hidden = false;
     statusElement.textContent = (error.name === 'TimeoutError' ? 'Clubee reageert niet op tijd.' : error.message)
       + (lastSuccess ? ' Laatste geslaagde controle: ' + lastSuccess + '.' : '') + ' Automatisch opnieuw proberen.';
-  } finally { setTimeout(refresh, 60000); }
+  } finally { setTimeout(refresh, 120000); }
 }
 refresh();
