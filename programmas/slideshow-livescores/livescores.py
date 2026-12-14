@@ -173,7 +173,7 @@ def club_games(club=DEFAULT_CLUB):
     return [dict(game) for game in ordered]
 
 
-def load_scores(source, start, end, club=DEFAULT_CLUB, club_first=False):
+def load_scores(source, start, end, club=DEFAULT_CLUB):
     club_mode = source in (CLUB_SOURCE, LEGACY_CLUB_SOURCE)
     if source == LEGACY_CLUB_SOURCE:
         club = DEFAULT_CLUB
@@ -191,8 +191,6 @@ def load_scores(source, start, end, club=DEFAULT_CLUB, club_first=False):
                 selected[i]['score'] = (selected[i]['score'] or '—') + ' (niet bijgewerkt)'
     selected = [g for g in selected if start <= g['date'] <= end]
     selected.sort(key=lambda g: (g['date'], g['time'].zfill(5), g['id']))
-    if not club_mode and club_first and club:
-        selected.sort(key=lambda g: not plays_for(g, club))
     return selected, failures
 
 def display_team_name(value):

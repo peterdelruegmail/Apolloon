@@ -58,14 +58,14 @@ class ClubScoresTests(unittest.TestCase):
             self.assertEqual([g['id'] for g in livescores.club_games('DHC Overpelt')], ['2', '3'])
             self.assertEqual(menu.call_count, 2)
 
-    def test_club_first_keeps_other_matches_in_the_division(self):
+    def test_division_keeps_chronological_order_for_all_clubs(self):
         matches = [game('1', home='Gent', away='Brugge', time='12:00'),
                    game('2', home='Gent', away='HC Don Bosco Gent U14', time='19:00')]
         with patch.object(livescores, 'games', return_value=matches), \
              patch.object(livescores, 'live_game', side_effect=dict):
             scores, _ = livescores.load_scores('division', '2026-11-24', '2026-11-24',
-                                               'HC Don Bosco Gent', True)
-        self.assertEqual([g['id'] for g in scores], ['2', '1'])
+                                               'HC Don Bosco Gent')
+        self.assertEqual([g['id'] for g in scores], ['1', '2'])
 
     def test_date_boundaries_and_score_failure(self):
         calendar = [game('1', date='2026-11-23'), game('2'), game('3', date='2026-11-25')]
@@ -151,10 +151,18 @@ class SettingsChoiceTests(unittest.TestCase):
              patch.object(slideshow.Settings, 'load_divisions'), \
              patch.object(slideshow.messagebox, 'showerror') as error:
             slideshow.CONFIG.write_text('[LiveScores]\nSource = apolloon-spurs\n'
-                                        'Division = Alle matchen van Apolloon Spurs\n', encoding='utf-8')
+                                        'Division = Alle matchen van Apolloon Spurs\nClubFirst = true\n', encoding='utf-8')
             settings = slideshow.Settings()
             settings.root.withdraw()
             try:
+                self.assertEqual([group.cget('text') for group in settings.option_groups.values()],
+                                 ['Algemene opties', 'Opties voor ticker', 'Opties voor uitslagenticker'])
+                self.assertIs(settings.textbox.master, settings.option_groups['Ticker'])
+                self.assertIs(settings.division_box.master.master, settings.option_groups['LiveScores'])
+                self.assertTrue(settings.values[('Slideshow', 'FitBetweenTickers')].get())
+                self.assertEqual(str(settings.fit_box.cget('state')), 'disabled')
+                settings.values[('Slideshow', 'FitBetweenTickers')].set(False)
+                self.assertEqual(str(settings.fit_box.cget('state')), 'readonly')
                 self.assertIn(livescores.CLUB_LABEL, settings.divisions)
                 self.assertTrue(settings.values[('LiveScores', 'ShowLogos')].get())
                 settings.values[('LiveScores', 'ShowLogos')].set(False)
@@ -166,8 +174,10 @@ class SettingsChoiceTests(unittest.TestCase):
                 settings.club_box.event_generate('<<ComboboxSelected>>')
                 settings.root.update()
                 self.assertTrue(settings.save())
+                self.assertNotIn('clubfirst', slideshow.CONFIG.read_text(encoding='utf-8').lower())
                 self.assertEqual(slideshow.read_config().get('LiveScores', 'Club'), livescores.DEFAULT_CLUB)
-                self.assertFalse(settings.club_first_box.grid_info())
+                self.assertFalse(slideshow.read_config().has_option('LiveScores', 'ClubFirst'))
+                self.assertNotIn(('LiveScores', 'ClubFirst'), settings.values)
                 settings.division_choice.set(livescores.CLUB_LABEL)
                 settings.division_box.event_generate('<<ComboboxSelected>>')
                 settings.root.update()
@@ -182,8 +192,6 @@ class SettingsChoiceTests(unittest.TestCase):
                 settings.division_choice.set('Testreeks')
                 settings.division_box.event_generate('<<ComboboxSelected>>')
                 settings.root.update()
-                self.assertTrue(settings.club_first_box.grid_info())
-                settings.values[('LiveScores', 'ClubFirst')].set(True)
                 self.assertTrue(settings.save())
                 saved = slideshow.read_config()
                 self.assertEqual(saved.get('LiveScores', 'Source'), items[0]['source'])
@@ -196,11 +204,12 @@ class SettingsChoiceTests(unittest.TestCase):
             restored = slideshow.Settings()
             restored.root.withdraw()
             try:
+                self.assertFalse(restored.values[('Slideshow', 'FitBetweenTickers')].get())
                 self.assertEqual(restored.values[('LiveScores', 'Source')].get(), items[0]['source'])
                 self.assertEqual(restored.division_choice.get(), 'Testreeks')
                 self.assertFalse(restored.values[('LiveScores', 'ShowLogos')].get())
                 self.assertEqual(restored.values[('LiveScores', 'Club')].get(), 'Aalst')
-                self.assertTrue(restored.values[('LiveScores', 'ClubFirst')].get())
+                self.assertNotIn(('LiveScores', 'ClubFirst'), restored.values)
                 self.assertIn(livescores.CLUB_LABEL, restored.divisions)
             finally:
                 restored.root.destroy()

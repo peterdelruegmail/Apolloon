@@ -20,11 +20,11 @@ CONFIG = BASE / 'settings.ini'
 EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 DEFAULTS = {
     'LiveScores': {'Enabled': 'true', 'Source': '', 'Division': '', 'Club': livescores.DEFAULT_CLUB,
-                   'ClubFirst': 'false', 'Start': '', 'End': '',
+                   'Start': '', 'End': '',
                    'Height': '80', 'FontSize': '32', 'Speed': '90', 'RefreshSeconds': '30', 'ShowCheckTime': 'false', 'ShowLogos': 'true',
                    'TextColor': '#FFFFFF', 'BackgroundColor': '#6C3175'},
     'Slideshow': {'ImageFolder': 'Images', 'DisplaySeconds': '10', 'RandomOrder': 'false',
-                  'Fit': 'contain', 'Monitor': ''},
+                  'Fit': 'contain', 'FitBetweenTickers': 'true', 'Monitor': ''},
     'Ticker': {'Enabled': 'true', 'Text': 'Welkom bij Apolloon  Bedankt aan al onze sponsors!',
                'Height': '60', 'FontSize': '32', 'Speed': '90', 'GapPixels': '30',
                'TextColor': '#FFFFFF', 'BackgroundColor': '#101820'},
@@ -35,6 +35,7 @@ def read_config():
     conf = configparser.ConfigParser(interpolation=None)
     conf.read_dict(DEFAULTS)
     conf.read(CONFIG, encoding='utf-8-sig')
+    conf.remove_option('LiveScores', 'ClubFirst')
     if conf.get('LiveScores', 'Source') == livescores.LEGACY_CLUB_SOURCE:
         conf.set('LiveScores', 'Source', livescores.CLUB_SOURCE)
         conf.set('LiveScores', 'Division', livescores.CLUB_LABEL)
@@ -146,24 +147,45 @@ class Settings:
         scroll.bind('<Configure>', lambda e: scroll.itemconfigure(panel_id, width=e.width))
         self.root.bind('<MouseWheel>', lambda e: scroll.yview_scroll(-int(e.delta / 120), 'units'))
         ttk.Label(panel, text='Slideshow met ticker', font=('Arial', 17, 'bold')).grid(row=0, column=0, columnspan=3, sticky='w', pady=(0, 16))
-        panel.columnconfigure(1, weight=1)
+        panel.columnconfigure(0, weight=1)
+        self.option_groups = {}
+        for row, section, title in ((1, 'Slideshow', 'Algemene opties'),
+                                    (2, 'Ticker', 'Opties voor ticker'),
+                                    (3, 'LiveScores', 'Opties voor uitslagenticker')):
+            group = ttk.LabelFrame(panel, text=title, padding=14)
+            group.grid(row=row, column=0, columnspan=3, sticky='ew', pady=(0, 14))
+            group.columnconfigure(1, weight=1)
+            self.option_groups[section] = group
+        general = self.option_groups['Slideshow']
+        ticker = self.option_groups['Ticker']
+        live = self.option_groups['LiveScores']
 
         def field(row, label, section, key, browse=None):
-            ttk.Label(panel, text=label).grid(row=row, column=0, sticky='w', pady=6, padx=(0, 12))
+            group = self.option_groups[section]
+            ttk.Label(group, text=label).grid(row=row, column=0, sticky='w', pady=6, padx=(0, 12))
             var = tk.StringVar(value=conf.get(section, key))
             self.values[(section, key)] = var
-            ttk.Entry(panel, textvariable=var).grid(row=row, column=1, sticky='ew', pady=6)
+            ttk.Entry(group, textvariable=var).grid(row=row, column=1, sticky='ew', pady=6)
             if browse:
-                ttk.Button(panel, text='Bladeren.', command=lambda: self.choose_folder(var)).grid(row=row, column=2, padx=(8, 0))
+                ttk.Button(group, text='Bladeren.', command=lambda: self.choose_folder(var)).grid(row=row, column=2, padx=(8, 0))
 
         field(1, 'Afbeeldingsmap', 'Slideshow', 'ImageFolder', browse=True)
         field(2, 'Seconden per foto', 'Slideshow', 'DisplaySeconds')
         self.values[('Slideshow', 'RandomOrder')] = tk.BooleanVar(value=conf.getboolean('Slideshow', 'RandomOrder'))
-        ttk.Checkbutton(panel, text='Willekeurige volgorde', variable=self.values[('Slideshow', 'RandomOrder')]).grid(row=3, column=1, sticky='w', pady=6)
-        ttk.Label(panel, text='Beeldvulling').grid(row=4, column=0, sticky='w', pady=6)
+        ttk.Checkbutton(general, text='Willekeurige volgorde', variable=self.values[('Slideshow', 'RandomOrder')]).grid(row=3, column=1, sticky='w', pady=6)
+        ttk.Label(general, text='Beeldvulling').grid(row=4, column=0, sticky='w', pady=6)
         self.values[('Slideshow', 'Fit')] = tk.StringVar(value=conf.get('Slideshow', 'Fit'))
-        ttk.Combobox(panel, textvariable=self.values[('Slideshow', 'Fit')], values=['contain', 'cover'], state='readonly').grid(row=4, column=1, sticky='ew', pady=6)
-        ttk.Label(panel, text='Scherm').grid(row=5, column=0, sticky='w', pady=6)
+        self.fit_box = ttk.Combobox(general, textvariable=self.values[('Slideshow', 'Fit')],
+                                    values=['contain', 'cover'], state='readonly')
+        self.fit_box.grid(row=4, column=1, sticky='ew', pady=6)
+        fit_between = tk.BooleanVar(value=conf.getboolean('Slideshow', 'FitBetweenTickers'))
+        self.values[('Slideshow', 'FitBetweenTickers')] = fit_between
+        ttk.Checkbutton(general, text='Volledige slide tonen tussen zichtbare tickers',
+                        variable=fit_between).grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
+        fit_between.trace_add('write', lambda *_: self.fit_box.configure(
+            state='disabled' if fit_between.get() else 'readonly'))
+        self.fit_box.configure(state='disabled' if fit_between.get() else 'readonly')
+        ttk.Label(general, text='Scherm').grid(row=5, column=0, sticky='w', pady=6)
         self.monitor_labels = {
             f'{monitor[0]} - {monitor[3]}�{monitor[4]}' + (' (hoofdscherm)' if monitor[5] else ''): monitor[0]
             for monitor in self.monitors
@@ -172,12 +194,12 @@ class Settings:
         label = next((label for label, name in self.monitor_labels.items() if name == selected),
                      next(iter(self.monitor_labels)))
         self.monitor_choice = tk.StringVar(value=label)
-        ttk.Combobox(panel, textvariable=self.monitor_choice,
+        ttk.Combobox(general, textvariable=self.monitor_choice,
                      values=list(self.monitor_labels), state='readonly').grid(row=5, column=1, sticky='ew', pady=6)
         self.values[('Ticker', 'Enabled')] = tk.BooleanVar(value=conf.getboolean('Ticker', 'Enabled'))
-        ttk.Checkbutton(panel, text='Ticker tonen', variable=self.values[('Ticker', 'Enabled')]).grid(row=6, column=1, sticky='w', pady=6)
-        ttk.Label(panel, text='Tickertekst').grid(row=7, column=0, sticky='nw', pady=6)
-        self.textbox = tk.Text(panel, height=4, wrap='word')
+        ttk.Checkbutton(ticker, text='Ticker tonen', variable=self.values[('Ticker', 'Enabled')]).grid(row=6, column=1, sticky='w', pady=6)
+        ttk.Label(ticker, text='Tickertekst').grid(row=7, column=0, sticky='nw', pady=6)
+        self.textbox = tk.Text(ticker, height=4, wrap='word')
         self.textbox.insert('1.0', conf.get('Ticker', 'Text'))
         self.textbox.grid(row=7, column=1, columnspan=2, sticky='ew', pady=6)
         field(8, 'Balkhoogte (px)', 'Ticker', 'Height')
@@ -186,16 +208,16 @@ class Settings:
         field(11, 'Ruimte herhaling (px)', 'Ticker', 'GapPixels')
         for row, label, key in ((12, 'Tekstkleur', 'TextColor'), (13, 'Achtergrondkleur', 'BackgroundColor')):
             field(row, label, 'Ticker', key)
-            ttk.Button(panel, text='Kiezen.', command=lambda k=key: self.choose_color(k)).grid(row=row, column=2, padx=(8, 0))
+            ttk.Button(ticker, text='Kiezen.', command=lambda k=key: self.choose_color(k)).grid(row=row, column=2, padx=(8, 0))
         self.values[('LiveScores', 'Enabled')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'Enabled'))
-        live_options = ttk.Frame(panel)
-        live_options.grid(row=14, column=1, sticky='w', pady=6)
+        live_options = ttk.Frame(live)
+        live_options.grid(row=14, column=0, columnspan=3, sticky='w', pady=6)
         ttk.Checkbutton(live_options, text='Uitslagenticker bovenaan tonen',
                         variable=self.values[('LiveScores', 'Enabled')]).pack(side='left')
         self.values[('LiveScores', 'ShowLogos')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ShowLogos'))
         ttk.Checkbutton(live_options, text='Ploeglogo’s tonen',
                         variable=self.values[('LiveScores', 'ShowLogos')]).pack(side='left', padx=(16, 0))
-        period = ttk.LabelFrame(panel, text='Wedstrijden en periode', padding=14)
+        period = ttk.Frame(live, padding=(0, 8))
         period.grid(row=15, column=0, columnspan=3, sticky='ew', pady=10)
         period.columnconfigure(0, weight=1)
         period.columnconfigure(1, weight=1)
@@ -217,10 +239,6 @@ class Settings:
                                      values=sorted(self.club_labels, key=str.casefold), state='readonly')
         self.club_box.bind('<<ComboboxSelected>>', self.select_club)
         self.club_box.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(0, 8))
-        self.values[('LiveScores', 'ClubFirst')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ClubFirst'))
-        self.club_first_box = ttk.Checkbutton(period, text='Wedstrijden van onze club bovenaan',
-                                              variable=self.values[('LiveScores', 'ClubFirst')])
-        self.club_first_box.grid(row=4, column=0, columnspan=2, sticky='w', pady=(0, 12))
         first, last = week_dates()
         for column, key, label, default in ((0, 'Start', 'Van', first), (1, 'End', 'Tot en met', last)):
             ttk.Label(period, text=label).grid(row=5, column=column, sticky='w', pady=(0,6))
@@ -236,11 +254,10 @@ class Settings:
         field(21, 'Snelheid bovenaan (px/s)', 'LiveScores', 'Speed')
         field(22, 'Verversen om (seconden)', 'LiveScores', 'RefreshSeconds')
         self.values[('LiveScores', 'ShowCheckTime')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ShowCheckTime'))
-        ttk.Checkbutton(panel, text='Tijdstip van controle op het scherm tonen', variable=self.values[('LiveScores', 'ShowCheckTime')]).grid(row=23, column=0, columnspan=3, sticky='w', pady=6)
+        ttk.Checkbutton(live, text='Tijdstip van controle op het scherm tonen', variable=self.values[('LiveScores', 'ShowCheckTime')]).grid(row=23, column=0, columnspan=3, sticky='w', pady=6)
         self.live_status = tk.StringVar(value='Kies alle matchen van onze club of een bepaalde reeks en periode.')
-        ttk.Label(panel, textvariable=self.live_status, wraplength=700).grid(row=24, column=0, columnspan=3, sticky='w')
+        ttk.Label(live, textvariable=self.live_status, wraplength=700).grid(row=24, column=0, columnspan=3, sticky='w')
         self.restore_divisions()
-        self.update_club_controls()
         self.division_queue = queue.Queue()
         self.root.after(150, self.load_divisions)
         buttons = ttk.Frame(panel)
@@ -254,13 +271,6 @@ class Settings:
 
     def select_division(self, event):
         self.values[('LiveScores', 'Source')].set(self.divisions[self.division_choice.get()])
-        self.update_club_controls()
-
-    def update_club_controls(self):
-        if self.values[('LiveScores', 'Source')].get() == livescores.CLUB_SOURCE:
-            self.club_first_box.grid_remove()
-        else:
-            self.club_first_box.grid()
 
     def change_week(self, days):
         try:
@@ -322,7 +332,6 @@ class Settings:
         self.divisions = choices
         self.division_box.configure(values=list(choices))
         self.division_choice.set(selected)
-        self.update_club_controls()
 
     def poll_divisions(self):
         try:
@@ -516,6 +525,7 @@ class Slideshow:
             self.seconds = max(1, conf.getfloat('Slideshow', 'DisplaySeconds'))
             self.random = conf.getboolean('Slideshow', 'RandomOrder')
             self.fit = conf.get('Slideshow', 'Fit').lower()
+            self.fit_between_tickers = conf.getboolean('Slideshow', 'FitBetweenTickers')
             self.enabled = conf.getboolean('Ticker', 'Enabled')
             self.height = max(24, conf.getint('Ticker', 'Height'))
             self.fontsize = max(12, conf.getint('Ticker', 'FontSize'))
@@ -534,13 +544,12 @@ class Slideshow:
             self.live_show_logos = conf.getboolean('LiveScores', 'ShowLogos')
             self.live_source = conf.get('LiveScores', 'Source')
             self.live_club = conf.get('LiveScores', 'Club')
-            self.live_club_first = conf.getboolean('LiveScores', 'ClubFirst')
             self.live_start = conf.get('LiveScores', 'Start')
             self.live_end = conf.get('LiveScores', 'End')
             self.live_color = conf.get('LiveScores', 'TextColor')
             self.canvas.itemconfigure(self.live_bg, fill=conf.get('LiveScores', 'BackgroundColor'))
             signature = (self.live_source, self.live_start, self.live_end, self.live_club,
-                         self.live_club_first, self.live_show_logos)
+                         self.live_show_logos)
             if signature != self.live_signature:
                 self.live_generation += 1
                 self.live_signature = signature
@@ -578,7 +587,7 @@ class Slideshow:
 
     def layout(self):
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
-        top = self.live_height if self.live_enabled else 0
+        top = min(h, self.live_height) if self.live_enabled else 0
         bottom = max(top, h - (self.height if self.enabled else 0))
         self.canvas.coords(self.live_bg, 0, 0, w, top)
         self.canvas.itemconfigure(self.live_bg, state='normal' if self.live_enabled else 'hidden')
@@ -645,7 +654,7 @@ class Slideshow:
             self.live_text = 'Ongeldige datum - gebruik DD/MM/JJJJ'
             self.live_details = ''
             return
-        signature = (self.live_source, start, end, self.live_club, self.live_club_first)
+        signature = (self.live_source, start, end, self.live_club)
         if getattr(self, 'live_date_signature', None) != signature:
             self.live_date_signature = signature
             self.live_text = 'Uitslagen laden.'
@@ -665,11 +674,18 @@ class Slideshow:
         if not self.current or not self.window.winfo_exists():
             return
         w = max(1, self.canvas.winfo_width())
-        h = max(1, self.canvas.winfo_height() - (self.height if self.enabled else 0) - (self.live_height if self.live_enabled else 0))
+        h = max(0, self.canvas.winfo_height() - (self.height if self.enabled else 0) - (self.live_height if self.live_enabled else 0))
+        if not h:
+            self.canvas.itemconfigure(self.image_item, image='')
+            self.canvas.itemconfigure(self.status_item, text='')
+            self.layout()
+            return
         try:
             with Image.open(self.current) as src:
                 image = ImageOps.exif_transpose(src).convert('RGB')
-            if self.fit == 'cover':
+            if self.fit_between_tickers:
+                image = ImageOps.contain(image, (w, h), Image.Resampling.LANCZOS)
+            elif self.fit == 'cover':
                 image = ImageOps.fit(image, (w, h), method=Image.Resampling.LANCZOS)
             else:
                 image.thumbnail((w, h), Image.Resampling.LANCZOS)

@@ -3,7 +3,7 @@
 Onder **Wedstrijden en periode → Wedstrijden van** kies je tussen:
 
 - **Alle matchen van onze club** toont heren, dames, jeugd en bekers, thuis en uit, voor de club die je bij **Onze club** kiest.
-- **Een bepaalde reeks** toont alle wedstrijden van die reeks. Met **Wedstrijden van onze club bovenaan** geef je de gekozen club voorrang in de ticker.
+- **Een bepaalde reeks** toont alle wedstrijden van die reeks. Wedstrijden staan op datum en uur.
 
 Voor beide keuzes geldt het ingestelde datumbereik, inclusief de einddatum.
 Klik op **Opslaan** of **Opslaan en starten** om je keuze vast te leggen in `settings.ini`.
@@ -18,6 +18,26 @@ Dubbele wedstrijdnummers verschijnen één keer. De kalender wordt vijf minuten
 bewaard; scores worden bij elke ingestelde controle opnieuw opgehaald.
 Een mislukte reekscontrole geeft een foutmelding, zodat een onvolledige kalender
 niet ongemerkt als volledig wordt getoond. De eerste clubcontrole kan langer duren.
+
+## Algemene opties en tickers
+
+Het instellingenvenster heeft drie omlijnde delen: **Algemene opties**, **Opties voor ticker** en **Opties voor uitslagenticker**.
+
+Onder **Algemene opties** staat **Volledige slide tonen tussen zichtbare tickers**.
+Deze optie staat standaard aan, ook bij bestaande instellingen. Alleen zichtbare
+balken nemen ruimte in: de uitslagenticker bovenaan en de tekstticker onderaan.
+De volledige afbeelding wordt met behoud van de beeldverhouding vergroot of
+verkleind naar de resterende ruimte, zonder afsnijden. Er kunnen zwarte randen
+naast of boven en onder de afbeelding verschijnen. Na het wijzigen van de
+balkhoogtes, zichtbaarheid of venstergrootte wordt de afbeelding opnieuw geschaald.
+
+Met deze optie aan is **Beeldvulling** uitgeschakeld. Uitvinken maakt de bestaande
+keuze tussen `contain` (volledig beeld, zonder vergroten) en `cover` (ruimte vullen,
+met mogelijk afsnijden) weer beschikbaar. De opgeslagen sleutel is
+`Slideshow.FitBetweenTickers`; bestaande instellingen en afbeeldingen blijven bruikbaar.
+
+De optie om wedstrijden van de gekozen club bovenaan te zetten is verwijderd.
+Oude `ClubFirst`-instellingen worden genegeerd en verdwijnen bij opslaan.
 
 ## Starten vanuit Python op Windows
 

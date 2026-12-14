@@ -1,3 +1,14 @@
+VERSIE 15 - VOLLEDIGE SLIDES EN OVERZICHTELIJKE INSTELLINGEN
+De instellingen zijn verdeeld in drie omlijnde delen: algemene opties,
+opties voor ticker en opties voor uitslagenticker.
+Met 'Volledige slide tonen tussen zichtbare tickers' wordt de volledige
+slide naar de vrije ruimte geschaald, met behoud van de beeldverhouding.
+Alleen zichtbare tickerbalken worden van de beschikbare hoogte afgetrokken.
+De optie staat standaard aan en krijgt voorrang op Beeldvulling.
+Uitvinken maakt de bestaande contain/cover-keuze weer beschikbaar.
+De clubsortering is verwijderd: wedstrijden staan op datum en uur.
+Vervang alleen de executable. Bewaar settings.ini, competitions.json en afbeeldingen.
+
 VERSIE 14 - LOGOHOOGTE VOLGT LETTERGROOTTE
 Ploeglogo's in de bovenste ticker zijn even hoog als het gemeten lettertype.
 De beeldverhouding blijft behouden. Een andere lettergrootte past ook de logo's aan.
@@ -11,7 +22,7 @@ Vervang de executable en bewaar je bestaande settings.ini en afbeeldingen.
 VERSIE 11 - CLUBKEUZE
 Kies 'Onze club' in het instellingenvenster. Met 'Alle matchen van onze club'
 zie je de wedstrijden van die club, thuis en uit. Bij een gewone reeks kun je
-'Wedstrijden van onze club bovenaan' aanvinken. Klik op 'Opslaan en starten'.
+de wedstrijden op datum en uur bekijken. Klik op 'Opslaan en starten'.
 Vervang bij een update de executable. Bewaar settings.ini en je afbeeldingen.
 Bestaande Apolloon-instellingen kiezen automatisch HBC Apolloon Spurs.
 
