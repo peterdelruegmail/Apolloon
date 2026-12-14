@@ -1,0 +1,23 @@
+name: Eenmalige proefcontrole Apolloon
+on:
+  push:
+    branches: [codex/proefcontrole-20261214]
+    paths: [.github/workflows/proefcontrole-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check_match_calendar.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: apolloon-proefrapport
+          path: wedstrijdcontrole/
+          if-no-files-found: warn
+          retention-days: 7
