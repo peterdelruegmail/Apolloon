@@ -17,7 +17,7 @@ import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 ROOT = "https://www.clubee.com/handballbelgium"
 ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
         "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
@@ -300,41 +300,149 @@ def compare(clubee, twizzit):
     return rows, extras, len(pairs)
 
 
-def render(clubee, twizzit, errors, today):
+TWIZZIT_CALENDAR = "https://apolloon-spurs.be/?oid=40188&pid=134839"
+
+
+def report_entries(clubee, twizzit):
     rows, extras, matched = compare(clubee, twizzit)
-    lines = ["Apolloon: wekelijkse wedstrijdcontrole",
-             "Versie wedstrijdcontrole: " + VERSION,
-             "Gecontroleerd: " + today.isoformat(),
-             "Bereik: komende wedstrijden in het huidige openbare Clubee-seizoen.",
-             "ONVOLLEDIGE CONTROLE" if errors else "Bronnen opgehaald.",
-             f"Clubee: {len(clubee)} wedstrijden; Twizzit: {len(twizzit)} activiteiten; gekoppeld: {matched}.",
-             "Afwijkingen en ontbrekende wedstrijden zijn controlesuggesties; er is niets aangepast.", ""]
+    entries = [(label, game, other) for label, game, other in rows]
+
+    def opponent_base(game):
+        return re.sub(r"\s+(?:[a-z]|[2-9])$", "", game.get("opponent") or "")
+
+    for other in extras:
+        base = opponent_base(other)
+        if not other.get("team") or not base:
+            label = "Alleen in Twizzit: ploeg of tegenstander niet herkend"
+        elif any(game.get("team") == other["team"] and game.get("home") == other.get("home")
+                 and (game.get("opponent") == other.get("opponent")
+                      or (game["date"] == other["date"] and opponent_base(game) == base))
+                 for game in clubee):
+            label = "Geen eenduidige koppeling in Clubee"
+        else:
+            label = "Niet gevonden in Clubee"
+        entries.append((label, None, other))
+
+    def slot(game):
+        hour = game.get("time", "")
+        return game["date"], hour.zfill(5) if hour and not game.get("time_unknown") else "99:99"
+
+    def chronology(entry):
+        _, game, other = entry
+        sources = [item for item in (game, other) if item]
+        known = [item for item in sources if not item.get("date_unknown")]
+        return (*min(map(slot, known or sources)), (game or other)["title"].casefold())
+
+    return sorted(entries, key=chronology), matched
+
+
+def report_header(clubee, twizzit, matched, errors, today):
+    lines = ["Versie wedstrijdcontrole: " + VERSION]
     revision = os.environ.get("GITHUB_SHA", "")
     if re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", revision):
-        lines.insert(2, "Broncodecommit: " + revision)
+        lines.append("Broncodecommit: " + revision)
+    return lines + ["Gecontroleerd: " + today.isoformat(),
+                    "Bereik: komende wedstrijden in het huidige openbare Clubee-seizoen.",
+                    "ONVOLLEDIGE CONTROLE: een ontbrekende wedstrijd kan nog in een bron zitten."
+                    if errors else "Bronnen opgehaald.",
+                    f"Clubee: {len(clubee)} wedstrijden; Twizzit: {len(twizzit)} activiteiten; gekoppeld: {matched}."]
+
+
+REPORT_NOTES = (
+    "Volgorde bij een datumverschil: de vroegste bekende datum en tijd uit beide bronnen.",
+    "Niet gevonden betekent: geen kandidaat in de opgehaalde gegevens. Dat is geen afgelasting.",
+    "Een activiteit die alleen in Twizzit staat, kan ook een tornooi of oefenmatch zijn.",
+    "Locaties worden alleen vergeleken als beide bronnen een locatie vermelden.",
+    "Clubee-uren volgen de zichtbare wedstrijdpagina; 00:00 en opvallende datums eerst navragen.",
+    "Er is niets in de kalenders aangepast.",
+)
+
+
+def report_values(game):
+    return (game["date"] if not game.get("date_unknown") else "datum niet bevestigd",
+            game["time"] if game.get("time") and not game.get("time_unknown") else "uur niet vermeld",
+            game.get("location") or "locatie niet vermeld")
+
+
+def clubee_match_url(game):
+    identifier = game.get("id", "")
+    return ROOT + "/games/" + identifier if re.fullmatch(r"[1-9][0-9]*", identifier) else ""
+
+
+def render_report(clubee, twizzit, errors, today):
+    entries, matched = report_entries(clubee, twizzit)
+    header = report_header(clubee, twizzit, matched, errors, today)
+    heading = "Apolloon: wekelijkse wedstrijdcontrole"
+    lines = [heading, *header, ""]
     if errors:
-        lines += ["Problemen bij ophalen (geen volledige vergelijking):"] + errors + [""]
-    if not rows and not extras and not errors:
+        lines += ["Problemen bij ophalen (geen volledige vergelijking):", *errors, ""]
+    if not entries and not errors:
         lines += ["Geen verschillen gevonden in datum, uur en tegenstander.", ""]
-    for label, game, other in rows:
-        lines += [label + ": " + game["title"],
-                  "Clubee: " + game["date"] + " " + game["time"] + " | " + (game["location"] or "locatie ontbreekt"),
-                  ROOT + "/games/" + game["id"]]
-        if other:
-            lines += ["Twizzit: " + other["date"] + " " + other["time"] + " | " + (other["location"] or "locatie ontbreekt")]
-        lines += [""]
-    if extras:
-        lines += ["Twizzit-activiteiten zonder eenduidige koppeling (kunnen tornooien/oefenmatchen zijn):"]
-        lines += [t["date"] + " " + t["time"] + " " + t["title"] for t in extras]
-        lines += [""]
-    lines += ["Locaties worden alleen vergeleken als beide bronnen een locatie vermelden.",
-              "Afkortingen en zaalnamen kunnen handmatige controle vragen.",
-              "Clubee-uren volgen de zichtbare wedstrijdpagina; 00:00 en opvallende datums eerst navragen.",
-              "Bronnen: " + ROOT, "Twizzit-kalender via https://apolloon-spurs.be/?oid=40188&pid=134839"]
-    return "\n".join(lines)
+    escape = html.escape
+
+    def missing(label, source):
+        if label == "Niet gevonden in " + source:
+            return ("Niet gevonden in opgehaalde gegevens van " + source) if errors else label
+        return "Geen eenduidige koppeling in " + source
+
+    def cell(item, source, label, changes):
+        style = "padding:9px;vertical-align:top;border-bottom:1px solid #d3dae4;overflow-wrap:anywhere"
+        if item is None:
+            return (f'<td style="{style};background:#ffe5e5;color:#731e24">'
+                    f'<strong>{escape(missing(label, source))}</strong></td>')
+        date, hour, venue = report_values(item)
+
+        def field(name, value, highlighted):
+            safe = escape(value)
+            if highlighted:
+                safe = f'<strong style="background:#fff1b8;color:#543a00">{safe}</strong>'
+            return f'<div>{name}: {safe}</div>'
+
+        link = clubee_match_url(item) if source == "Clubee" else ""
+        return (f'<td style="{style}">'
+                + field("Datum", date, changes[0] or bool(item.get("date_unknown")))
+                + field("Uur", hour, changes[1] or bool(item.get("time_unknown")))
+                + field("Locatie", venue, changes[2])
+                + (f'<a href="{escape(link)}">Open wedstrijd in Clubee</a>' if link else "") + "</td>")
+
+    rows = []
+    for label, game, other in entries:
+        title = (game or other)["title"]
+        lines.append(f"{label}: {title}")
+        for source, item in (("Clubee", game), ("Twizzit", other)):
+            lines.append(source + ": " + (" | ".join(report_values(item)) if item else missing(label, source)))
+        if game and clubee_match_url(game):
+            lines.append(clubee_match_url(game))
+        lines.append("")
+        changes = ("Mogelijke datumwijziging" in label, "Uur verschilt" in label, "Locatie controleren" in label)
+        color = "#ffe5e5" if game is None or other is None or "Afgelast in Clubee" in label else "#fff1b8"
+        rows.append(f'<tr><th colspan="2" style="text-align:left;background:{color};padding:8px">'
+                    f'{escape(title)}<br><span style="font-weight:normal">{escape(label)}</span></th></tr>'
+                    '<tr>' + cell(game, "Clubee", label, changes) + cell(other, "Twizzit", label, changes) + '</tr>')
+    lines += [*REPORT_NOTES, "Clubee: " + ROOT, "Twizzit-kalender: " + TWIZZIT_CALENDAR]
+    metadata = "<br>".join(map(escape, header))
+    warnings = ('<p style="background:#ffe5e5;padding:8px">Onvolledige broncontrole:</p><ul>'
+                + "".join(f"<li>{escape(error)}</li>" for error in errors) + "</ul>") if errors else ""
+    table = ('<table aria-label="Chronologische afwijkingen" style="border-collapse:collapse;'
+             'table-layout:fixed;width:100%;margin-top:12px"><thead><tr>'
+             '<th scope="col" style="width:50%;background:#342252;color:white;text-align:left;padding:8px">Clubee</th>'
+             '<th scope="col" style="width:50%;background:#342252;color:white;text-align:left;padding:8px">Twizzit</th>'
+             '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>') if rows else (
+                 '<p>Geen verschillen gevonden in datum, uur en tegenstander.</p>' if not errors else "")
+    notes = "".join(f"<li>{escape(note)}</li>" for note in REPORT_NOTES)
+    markup = (f'<main class="calendar-report" style="font:15px/1.5 Arial,sans-serif;'
+              f'color:#232032;max-width:900px;margin:auto"><h1 style="font-size:21px">{heading}</h1>'
+              f'<p>{metadata}</p>{warnings}{table}<ul>{notes}</ul>'
+              f'<p><a href="{ROOT}">Clubee</a> · '
+              f'<a href="{TWIZZIT_CALENDAR}">Twizzit-kalender</a></p></main>')
+    return "\n".join(lines), markup
 
 
-def send_report(report, recipient):
+def render(clubee, twizzit, errors, today):
+    return render_report(clubee, twizzit, errors, today)[0]
+
+
+def send_report(report, recipient, report_html=None):
     required = ["SMTP_PASSWORD"]
     missing = [name for name in required if not os.environ.get(name)]
     if missing:
@@ -347,6 +455,8 @@ def send_report(report, recipient):
     message["To"] = recipient
     message["Subject"] = "Apolloon - wekelijkse controle Clubee / Twizzit - v" + VERSION
     message.set_content(report)
+    if report_html is not None:
+        message.add_alternative(report_html, subtype="html")
     with smtplib.SMTP(os.environ.get("SMTP_HOST") or "smtp.gmail.com", int(os.environ.get("SMTP_PORT") or "587"), timeout=30) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(username, os.environ["SMTP_PASSWORD"].replace(" ", ""))
@@ -403,18 +513,18 @@ def main():
         errors.append("Geen Apolloon-wedstrijden herkend in Clubee.")
     twizzit = [t for t in twizzit if t["date"] >= today.isoformat()]
     verified.sort(key=lambda g: (g["date"], g["time"], g["id"]))
-    report = render(verified, twizzit, sorted(errors), today)
+    report, markup = render_report(verified, twizzit, sorted(errors), today)
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     (output / "rapport.txt").write_text(report, encoding="utf-8")
     report_css = Path(__file__).with_name("calendar-report.css").read_text(encoding="utf-8")
     (output / "rapport.html").write_text(
         '<!doctype html><html lang="nl"><meta charset="utf-8"><title>Apolloon wedstrijdcontrole</title>'
-        '<style>' + report_css + '</style><body><pre class="calendar-report">'
-        + html.escape(report) + "</pre></body></html>", encoding="utf-8")
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<style>' + report_css + '</style><body>' + markup + "</body></html>", encoding="utf-8")
     print(f"Rapport gemaakt (wedstrijdcontrole v{VERSION}): {len(verified)} Clubee, {len(twizzit)} Twizzit; {len(errors)} bronfouten.")
     if args.send_email:
-        send_report(report, args.recipient)
+        send_report(report, args.recipient, markup)
         print("Rapport aangeboden aan de mailserver voor " + args.recipient)
     return 1 if errors else 0
 
