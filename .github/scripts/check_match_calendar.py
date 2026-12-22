@@ -17,7 +17,7 @@ import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 ROOT = "https://www.clubee.com/handballbelgium"
 ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
         "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
@@ -58,6 +58,20 @@ def normalize(value):
     value = unicodedata.normalize("NFKD", value.casefold())
     value = "".join(c for c in value if not unicodedata.combining(c))
     return " ".join(re.findall(r"[a-z0-9]+", value))
+
+
+def same_venue(clubee_location, twizzit_location):
+    left, right = normalize(clubee_location), normalize(twizzit_location)
+
+    def is_mimosa(value):
+        # Only the known hall and its Kortrijk address variants are equivalent.
+        return bool(re.fullmatch(
+            r"sportcentrum mimosa(?: (?:mimosalaan(?: \d+[a-z]?)? )?"
+            r"(?:8500 )?kortrijk(?: belgium| belgie)?)?", value))
+
+    if is_mimosa(left) or is_mimosa(right):
+        return is_mimosa(left) and is_mimosa(right)
+    return left in right
 
 
 def opponent(value):
@@ -292,7 +306,7 @@ def compare(clubee, twizzit):
         if game.get("date_unknown") or game.get("time_unknown"):
             changes.append("Datum/uur onbekend in Clubee")
         if game["home"] is True and other["location"] and game["location"]:
-            if normalize(game["location"]) not in normalize(other["location"]):
+            if not same_venue(game["location"], other["location"]):
                 changes.append("Locatie controleren")
         if changes:
             rows.append((", ".join(changes), game, other))
@@ -353,6 +367,7 @@ REPORT_NOTES = (
     "Niet gevonden betekent: geen kandidaat in de opgehaalde gegevens. Dat is geen afgelasting.",
     "Een activiteit die alleen in Twizzit staat, kan ook een tornooi of oefenmatch zijn.",
     "Locaties worden alleen bij thuiswedstrijden vergeleken, als beide bronnen een locatie vermelden. Uitwedstrijden: locatieverschillen worden genegeerd.",
+    "Sportcentrum Mimosa Kortrijk en de vermelding met Mimosalaan-adres gelden als dezelfde zaal.",
     "Clubee-uren volgen de zichtbare wedstrijdpagina; 00:00 en opvallende datums eerst navragen.",
     "Er is niets in de kalenders aangepast.",
 )
