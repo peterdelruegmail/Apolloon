@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/clubee.php';
 
 function sheetText(DOMNode $node): string {
     return trim(preg_replace('/\s+/u', ' ', $node->textContent) ?? '');
@@ -10,6 +11,70 @@ function sheetDocument(string $html): DOMXPath {
         throw new RuntimeException('Clubee-pagina kon niet worden gelezen.');
     }
     return new DOMXPath($doc);
+}
+/** The visible gamesheet has no action IDs; its embedded Next.js summary does. */
+function sheetSummaries(array $value): iterable {
+    if (isset($value['summary']) && is_array($value['summary']) && isset($value['summary'][0])) {
+        yield $value['summary'];
+    }
+    foreach ($value as $child) if (is_array($child)) yield from sheetSummaries($child);
+}
+function sheetActionKey(?int $period, int $time, string $kind, ?int $side, string $nr): string {
+    return json_encode([$period, $time, $kind, $side, ctype_digit($nr) ? (string)(int)$nr : $nr], JSON_THROW_ON_ERROR);
+}
+/** Match IDs to the exact visible actions by their period, second, kind, team
+ * and shirt number. Never assume that the two lists have the same ordering. */
+function sheetActionIds(string $game, array $events, array $aliases, array $teams): ?array {
+    if (!$events) return null;
+    $keys = []; $identity = [];
+    foreach ($events as $e) {
+        if ($e['period'] === null || $e['side'] === null) return null;
+        $key = sheetActionKey($e['period'], 60*$e['minute']+$e['second'], $e['kind'], $e['side'], $e['nr']);
+        // If two otherwise identical rows show different people, we cannot
+        // safely distinguish their IDs from the available fields.
+        if (isset($identity[$key]) && $identity[$key] !== $e['name']) return null;
+        $identity[$key] = $e['name'];
+        $keys[] = $key;
+    }
+    $teamNames = [];
+    foreach ($aliases as $side => $names) {
+        $teamNames[$side] = array_map(static fn(string $name): string => trim(preg_replace('/\s+/u', ' ', $name)), array_merge($names, [$teams[$side]]));
+    }
+    $matched = null;
+    foreach (clubeePageValues($game) as $value) foreach (sheetSummaries($value) as $summary) {
+        if (count($summary) !== count($events)) continue;
+        $buckets = []; $seen = [];
+        foreach ($summary as $row) {
+            if (!is_array($row) || !is_int($row['id'] ?? null) || $row['id'] <= 0 || isset($seen[$row['id']])
+                || !is_int($row['period'] ?? null) || !is_int($row['time'] ?? null)
+                || $row['time'] < 0 || !is_string($row['scene_action_type']['translate'] ?? null)
+                || !is_array($row['group'] ?? null)) continue 2;
+            $matchedSides = [];
+            foreach ($teamNames as $i => $names) {
+                foreach (['full_name','name'] as $field) {
+                    if (!is_string($row['group'][$field] ?? null)) continue;
+                    if (in_array(trim(preg_replace('/\s+/u', ' ', $row['group'][$field])), $names, true)) $matchedSides[$i] = true;
+                }
+            }
+            if (count($matchedSides) !== 1) continue 2;
+            $side = array_key_first($matchedSides);
+            $nr = $row['user1']['jersey_number'] ?? '';
+            if (!is_string($nr) && !is_int($nr)) continue 2;
+            $key = sheetActionKey($row['period'], $row['time'], $row['scene_action_type']['translate'], $side, (string)$nr);
+            $buckets[$key][] = $row['id'];
+            $seen[$row['id']] = true;
+        }
+        foreach ($buckets as &$bucket) sort($bucket, SORT_NUMERIC);
+        unset($bucket);
+        $ids = [];
+        foreach ($keys as $key) {
+            if (empty($buckets[$key])) continue 2;
+            $ids[] = array_shift($buckets[$key]);
+        }
+        if ($matched !== null && $matched !== $ids) return null;
+        $matched = $ids;
+    }
+    return $matched;
 }
 function parseSheet(string $game, string $line): array {
     $g = sheetDocument($game);
@@ -114,6 +179,26 @@ function parseSheet(string $game, string $line): array {
             : (preg_match('/^ET([1-9])$/D', $code, $p) ? 2 + (int)$p[1] : null);
         $events[] = ['period'=>$period,'periodCode'=>$code,'minute'=>(int)$m[2],'second'=>(int)$m[3],'kind'=>$m[4],'side'=>$side,'unassigned'=>$side === null ? $raw : '', 'nr'=>$m[6] ?? '', 'name'=>$name !== '' ? $name : $staff];
     }
+    $ids = !$unparsed ? sheetActionIds($game, $events, $aliases, $teams) : null;
+    $hasUnknownPeriod = in_array(null, array_column($events, 'period'), true);
+    $sameTime = false; $slots = [];
+    foreach ($events as $i => &$event) {
+        $slot = $event['periodCode'] . ':' . $event['minute'] . ':' . $event['second'];
+        if (isset($slots[$slot])) $sameTime = true;
+        $slots[$slot] = true;
+        if ($ids !== null) $event['actionId'] = $ids[$i];
+        $event['_sourceOrder'] = $i;
+    }
+    unset($event);
+    if (!$hasUnknownPeriod) {
+        usort($events, static fn(array $a, array $b): int =>
+            [$a['period'], $a['minute'], $a['second'], $a['actionId'] ?? $a['_sourceOrder']]
+            <=> [$b['period'], $b['minute'], $b['second'], $b['actionId'] ?? $b['_sourceOrder']]);
+    }
+    foreach ($events as &$event) unset($event['_sourceOrder']);
+    unset($event);
+    $orderVerified = !$hasUnknownPeriod && (!$sameTime || $ids !== null) && !$unparsed;
+    $actionIdsUsed = $ids !== null;
     $players = []; $staff = [];
     foreach ($l->query('//table') as $table) {
         $txt = sheetText($table);
@@ -205,6 +290,6 @@ function parseSheet(string $game, string $line): array {
     unset($rows);
     $verified = $score === null || !$events || in_array(null, $totals, true) ? null
         : $unassigned === 0 && !$unparsed && !$unknownPeriods && $running === $score && $totals === $score && $first === $halftime;
-    return compact('teams','players','staff','events','score','halftime','verified','regulation','shootout','unparsed')
+    return compact('teams','players','staff','events','score','halftime','verified','regulation','shootout','unparsed','orderVerified','actionIdsUsed')
         + ['unassigned' => $unassigned, 'unknownPeriods' => array_keys($unknownPeriods)];
 }
