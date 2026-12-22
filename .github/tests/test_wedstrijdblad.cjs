@@ -69,6 +69,9 @@ async function run() {
             event('ET4', 80, [4,5], '7-meter throw scored', 'Away', true)
         ]};
     await load();
+    data.actionIdsUsed = true; data.orderVerified = true;
+    data.events.forEach((e, i) => { e.actionId = i+1; });
+    await load();
     const report = elements.report.innerHTML;
     assert.match(report, /Na reguliere speeltijd 1 – 1/);
     assert.match(report, /Na verlengingen 3 – 3/);
@@ -76,14 +79,17 @@ async function run() {
     for (let n = 1; n <= 4; n++) assert(report.includes('Verlenging ' + n));
     assert.match(report, /Strafworpenreeks \(afgeleid uit Clubee\)/);
     assert.match(report, /Strafworp gemist/);
+    assert.match(report, /data-action-id="10"/);
+    assert.match(report, /Clubee-actie-ID/);
     assert.match(report, /Strafworp gescoord/);
     assert.equal((report.match(/<b>Rust /g) || []).length, 1, 'Only the first half ends with the half-time score');
     elements.save.onclick();
     assert((await saved.text()).includes(report), 'Offline report includes overtime and shootout');
-    data = {...data, verified: false, shootout: null, unknownPeriods: ['SO'],
+    data = {...data, verified: false, actionIdsUsed: false, orderVerified: false, shootout: null, unknownPeriods: ['SO'],
         unparsed: ['<source>'], events: [...data.events, event('SO', 81, [4,5], 'New source action', 'Home')]};
     await load();
     assert.match(elements.report.innerHTML, /Bronperiode SO/);
+    assert.match(elements.report.innerHTML, /actievolgorde kon niet worden bevestigd/);
     assert.match(elements.report.innerHTML, /New source action/);
     assert.match(elements.report.innerHTML, /Onbekende periodecode\(s\)/);
     assert.match(elements.report.innerHTML, /1 bronactie\(s\)/);

@@ -114,6 +114,45 @@ check($extended['halftime'] === [1,0] && $extended['regulation'] === [1,1], 'Reg
 check($extended['shootout']['before'] === [3,3] && $extended['shootout']['score'] === [1,2], 'Shootout is separated from overtime');
 check(count(array_filter($extended['events'], static fn($e) => !empty($e['shootout']))) === 4, 'Only the terminal repeated-clock series is marked as shootout');
 check($extended['verified'] === true && $extended['events'][9]['score'] === [4,5], 'Final, running and lineup scores reconcile');
+check($extended['orderVerified'] === false && $extended['actionIdsUsed'] === false,
+    'No false confirmation of equal-clock actions without source IDs');
+function actionRow(int $id, int $period, int $time, string $kind, string $team): array {
+    return ['id'=>$id, 'period'=>$period, 'time'=>$time,
+        'group'=>['name'=>$team, 'full_name'=>$team],
+        'scene_action_type'=>['translate'=>$kind], 'user1'=>['jersey_number'=>7]];
+}
+function withSummary(string $page, array $rows): string {
+    $payload = "1a:" . json_encode(['props'=>['summary'=>$rows]], JSON_THROW_ON_ERROR) . "\n";
+    // The real Next.js record is split across transport chunks.
+    $scripts = '';
+    foreach (str_split($payload, 95) as $chunk) {
+        $scripts .= '<script>self.__next_f.push(' . json_encode([1, $chunk], JSON_THROW_ON_ERROR) . ')</script>';
+    }
+    return str_replace('</body>', $scripts . '</body>', $page);
+}
+$sourceRows = [
+    actionRow(1000,1,60,'Goal','Home'), actionRow(12,2,2100,'Goal','Away'),
+    actionRow(13,3,3660,'Goal','Home'), actionRow(14,4,3960,'Goal','Away'),
+    actionRow(15,5,4260,'Goal','Away'), actionRow(16,6,4620,'Goal','Home'),
+    actionRow(103,6,4800,'7-meter throw scored','Home'),
+    actionRow(102,6,4800,'Goal','Away'),
+    actionRow(101,6,4800,'7-meter throw missed','Home'),
+    actionRow(104,6,4800,'7-meter throw scored','Away'),
+];
+$ordered = parseSheet(withSummary($extendedGame, $sourceRows), $extendedLineup);
+check($ordered['actionIdsUsed'] === true && $ordered['orderVerified'] === true, 'All source IDs matched independent of list order');
+check(array_column(array_slice($ordered['events'], 6), 'actionId') === [101,102,103,104], 'Equal clocks order by increasing Clubee action ID');
+check(array_column(array_slice($ordered['events'], 6), 'score') === [[3,3],[3,4],[4,4],[4,5]], 'Recalculate every intermediate score in ID order');
+check($ordered['events'][0]['actionId'] === 1000, 'Match time and period take priority over ID');
+$wrongSource = $sourceRows;
+$wrongSource[6]['user1']['jersey_number'] = 99;
+$notMatched = parseSheet(withSummary($extendedGame, $wrongSource), $extendedLineup);
+check($notMatched['actionIdsUsed'] === false && $notMatched['orderVerified'] === false && count($notMatched['events']) === 10,
+    'A mismatched summary never attaches the wrong ID or discards visible actions');
+$duplicateSource = $sourceRows;
+$duplicateSource[6]['id'] = $duplicateSource[7]['id'];
+check(parseSheet(withSummary($extendedGame, $duplicateSource), $extendedLineup)['actionIdsUsed'] === false, 'Duplicate IDs rejected');
+
 $ordinary = parseSheet(page('<div class="match_score">3 : 4</div>'
     . action('ET4', "80'00''", 'Goal', 'Away') . implode('', array_reverse($normalAndExtra))),
     lineup(['0','3','0','0','0','0','0','0'], ['0','4','0','0','0','0','0','0']));

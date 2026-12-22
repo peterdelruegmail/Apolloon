@@ -42,17 +42,19 @@ function render(d) {
         const who = e.kind === 'Timeout' && e.team ? displayTeamName(e.team) : (e.nr ? '#' + e.nr + ' ' : '') + e.name;
         const note = e.team === null ? ' · Ploeg onbekend: ' + [e.unassigned, who].filter(Boolean).join(' · ') : '';
         const action = e.shootout ? (e.kind === '7-meter throw missed' ? 'Strafworp gemist' : 'Strafworp gescoord') : (kindName[e.kind] || e.kind);
-        out += `<tr><td>${e.minute}:${String(e.second).padStart(2, '0')}</td><td>${e.team === d.teams[0] ? esc(who) : ''}</td><td>${e.score.join('–')} · ${esc(action + note)}</td><td>${e.team === d.teams[1] ? esc(who) : ''}</td></tr>`;
+        out += `<tr${Number.isSafeInteger(e.actionId) ? ' data-action-id="' + e.actionId + '"' : ''}><td>${e.minute}:${String(e.second).padStart(2, '0')}</td><td>${e.team === d.teams[0] ? esc(who) : ''}</td><td>${e.score.join('–')} · ${esc(action + note)}</td><td>${e.team === d.teams[1] ? esc(who) : ''}</td></tr>`;
         previous = e;
     }
     if (d.shootout) out += divider('Strafworpen ' + d.shootout.score.join(' – '));
     const sourceWarnings = [];
+    if (d.orderVerified === false && d.events.length) sourceWarnings.push('De volledige actievolgorde kon niet worden bevestigd. Tussenstanden bij gelijke tijdstippen kunnen afwijken.');
     if (d.unknownPeriods?.length) sourceWarnings.push('Onbekende periodecode(s): ' + d.unknownPeriods.join(', ') + '. De gebeurtenissen zijn wel getoond.');
     if (d.unparsed?.length) sourceWarnings.push(d.unparsed.length + ' bronactie(s) konden niet automatisch worden verwerkt; zie hieronder.');
     const warningsMarkup = sourceWarnings.length ? '<div class="check error">' + sourceWarnings.map(w => '<p>' + esc(w) + '</p>').join('')
         + (d.unparsed?.length ? '<ul>' + d.unparsed.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>' : '') + '</div>' : '';
+    const orderNote = d.actionIdsUsed ? '<p class="muted">Volgorde: speelperiode, wedstrijdtijd en bij gelijke tijd het Clubee-actie-ID.</p>' : '';
     const shootoutNote = d.shootout ? '<p class="muted">Clubee geeft geen aparte strafworpenperiode: de reeks is afgeleid uit de gegroepeerde acties op ' + esc(d.shootout.minute) + ':00 bij gelijkstand. Clubee telt de gescoorde strafworpen mee in de eindstand en opstelling.</p>' : '';
-    out += `</tbody></table>${shootoutNote}${warningsMarkup}${d.details ? '<h2>Aanvullende wedstrijdgegevens</h2><div class="details-source">' + esc(d.details) + '</div>' : ''}<footer class="muted">Bron: Clubee-tabbladen Gamesheet en Line up. ${d.events.length} verwerkte gebeurtenissen${d.unparsed?.length ? "; " + d.unparsed.length + " onverwerkte bronacties" : ""}; ${d.players[0].length} + ${d.players[1].length} spelers.</footer>`; document.querySelector('#report').innerHTML = out;
+    out += `</tbody></table>${shootoutNote}${orderNote}${warningsMarkup}${d.details ? '<h2>Aanvullende wedstrijdgegevens</h2><div class="details-source">' + esc(d.details) + '</div>' : ''}<footer class="muted">Bron: Clubee-tabbladen Gamesheet en Line up. ${d.events.length} verwerkte gebeurtenissen${d.unparsed?.length ? "; " + d.unparsed.length + " onverwerkte bronacties" : ""}; ${d.players[0].length} + ${d.players[1].length} spelers.</footer>`; document.querySelector('#report').innerHTML = out;
 }
 
 const status = document.querySelector('#status'), button = document.querySelector('#load');

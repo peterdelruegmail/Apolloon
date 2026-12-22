@@ -40,7 +40,7 @@ Broncode: [competition-menu.php](competition-menu.php), [competition-data.php](c
 
 ## Wedstrijdblad: verlengingen en strafworpen
 
-Het wedstrijdblad leest de Clubee-periode (H1/H2, ET1–ET4 enz.) en wedstrijdklok afzonderlijk uit alle herkenbare gamesheet-acties. Elke verlengingsperiode krijgt een eigen kop; rust wordt alleen bij de eerste helft getoond. Onbekende periodecodes blijven zichtbaar en niet-verwerkbare bronacties worden expliciet vermeld, zodat een onvolledige verwerking niet als geslaagd wordt gepresenteerd.
+Het wedstrijdblad leest de Clubee-periode (H1/H2, ET1–ET4 enz.) en wedstrijdklok afzonderlijk uit alle herkenbare gamesheet-acties. De unieke actie-IDs worden uit de ingebedde Clubee-samenvatting gekoppeld aan de zichtbare acties. De volgorde is periode, wedstrijdtijd en bij gelijke tijd oplopend actie-ID; de tussenstand wordt daarna opnieuw berekend. Als bij gelijke tijden de IDs niet betrouwbaar gekoppeld kunnen worden, meldt het blad dat expliciet. Elke verlengingsperiode krijgt een eigen kop; rust wordt alleen bij de eerste helft getoond. Onbekende periodecodes blijven zichtbaar en niet-verwerkbare bronacties worden expliciet vermeld, zodat een onvolledige verwerking niet als geslaagd wordt gepresenteerd.
 
 Bij bekerwedstrijd 3053732 registreert Clubee de strafworpen als een reeks acties in ET4 bij 80:00, zonder aparte strafworpenperiode. Wanneer een reeks aan het bekende eindtijdstip volgt op een gelijke stand, beide ploegen deelnemen en de acties en eindstand overeenkomen, toont het wedstrijdblad de afgeleide strafworpenreeks apart. Zonder voldoende aanwijzingen blijven de acties in hun oorspronkelijke periode staan. Het officiële totaal en de spelersstatistieken blijven zoals Clubee ze aanlevert.
 
