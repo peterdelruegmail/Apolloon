@@ -18,9 +18,10 @@ De controle verandert niets in Clubee of Twizzit.
 ## Versie herkennen
 
 De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
-De huidige versie is **1.2.0**: de afwijkingen staan in één chronologische lijst, met
-Clubee en Twizzit naast elkaar in de e-mail en het HTML-rapport. Het onderwerp van iedere e-mail eindigt
-op `- v1.2.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+De huidige versie is **1.3.0**: zaalverschillen worden alleen bij thuiswedstrijden
+gecontroleerd. De afwijkingen staan in één chronologische lijst, met Clubee en
+Twizzit naast elkaar in de e-mail en het HTML-rapport. Het onderwerp van iedere e-mail eindigt
+op `- v1.3.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
 staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
 Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
 uitgevoerde code terug te vinden is.
@@ -69,7 +70,7 @@ Elke uitvoering bewaart rapport.txt en rapport.html als workflowartifact
 wedstrijdcontrole gedurende 30 dagen, ook wanneer ophalen of verzenden mislukt.
 Ook zonder verschillen wordt bij een geplande uitvoering een rapport verstuurd.
 De e-mail bevat zowel HTML als platte tekst. De tabel markeert afwijkende datums,
-uren en locaties, en benoemt welke bron geen kandidaat geeft. Een onzekere
+uren en locaties (alleen bij thuiswedstrijden), en benoemt welke bron geen kandidaat geeft. Een onzekere
 koppeling krijgt een aparte melding. Bij een datumverschil bepaalt de vroegste
 bekende datum en tijd uit beide bronnen de positie in de lijst.
 Een onvolledige broncontrole krijgt een duidelijke foutmelding en een mislukte
@@ -84,9 +85,11 @@ Clubee-wedstrijden dezelfde Twizzit-activiteit opeisen. Twizzit-activiteiten zon
 koppeling kunnen ook tornooien, oefenwedstrijden of samengestelde activiteiten zijn.
 De twee U12-ploegen kunnen bij gelijknamige tegenstanders handmatige controle vragen.
 
-Locaties worden alleen vergeleken als beide bronnen er een vermelden; afwijkende
-zaalnamen worden ter controle gemeld. Deze controle bewijst niet dat alle zalen
-overeenkomen. Clubee geeft in de API een UTC-suffix, terwijl de zichtbare kalender
+Locaties worden alleen bij thuiswedstrijden vergeleken als beide bronnen er een
+vermelden; afwijkende zaalnamen worden ter controle gemeld. Bij uitwedstrijden
+worden zaalverschillen genegeerd, maar de locatie blijft informatief zichtbaar
+als de wedstrijd om een andere reden in het rapport staat. Deze controle bewijst
+niet dat alle zalen overeenkomen. Clubee geeft in de API een UTC-suffix, terwijl de zichtbare kalender
 hetzelfde uur zonder omzetting toont. Het rapport volgt daarom het zichtbare
 Clubee-uur. Twizzit UTC-tijden worden wel naar Europe/Brussels omgerekend.
 

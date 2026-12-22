@@ -89,13 +89,30 @@ class CalendarMatchingTests(unittest.TestCase):
                                  ([("Niet gevonden in Twizzit", "c2", "")], [], 1))
 
     def test_exact_pair_keeps_other_difference_warnings(self):
-        clubee = [self.fixture("c1", cancelled=True, time_unknown=True)]
-        twizzit = [self.fixture("t1", time="13:45", location="Andere zaal")]
+        clubee = [self.fixture("c1", home=True, cancelled=True, time_unknown=True)]
+        twizzit = [self.fixture("t1", home=True, time="13:45", location="Andere zaal")]
         rows, extras, matched = check.compare(clubee, twizzit)
         self.assertEqual(matched, 1)
         self.assertFalse(extras)
         self.assertEqual(rows[0][0],
                          "Afgelast in Clubee, Uur verschilt, Datum/uur onbekend in Clubee, Locatie controleren")
+
+    def test_away_venue_difference_is_ignored(self):
+        clubee = [self.fixture("c1")]
+        twizzit = [self.fixture("t1", location="Andere zaal")]
+        self.assertEqual(self.result(clubee, twizzit), ([], [], 1))
+
+    def test_away_date_and_time_differences_still_reported(self):
+        clubee = [self.fixture("c1", "2027-04-16")]
+        twizzit = [self.fixture("t1", time="13:45", location="Andere zaal")]
+        self.assertEqual(self.result(clubee, twizzit),
+                         ([("Mogelijke datumwijziging; koppeling controleren, Uur verschilt", "c1", "t1")], [], 1))
+
+    def test_home_venue_difference_is_reported(self):
+        clubee = [self.fixture("c1", home=True)]
+        twizzit = [self.fixture("t1", home=True, location="Andere zaal")]
+        self.assertEqual(self.result(clubee, twizzit),
+                         ([("Locatie controleren", "c1", "t1")], [], 1))
 
     def test_unknown_team_is_never_linked(self):
         clubee = [self.fixture("c1", team=None)]

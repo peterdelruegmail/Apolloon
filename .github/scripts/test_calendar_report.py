@@ -5,17 +5,17 @@ from unittest.mock import patch
 import check_match_calendar as check
 
 
-def fixture(identifier, title, date, time, opponent, location="Zaal"):
+def fixture(identifier, title, date, time, opponent, location="Zaal", home=False):
     return dict(id=identifier, title=title, date=date, time=time,
-                team="J18", home=False, opponent=opponent, location=location)
+                team="J18", home=home, opponent=opponent, location=location)
 
 
 class ReportLayoutTests(unittest.TestCase):
     def test_orders_both_sources_and_marks_changed_or_missing_fields(self):
         clubee = [fixture("1", "Clubee laat", "2026-12-19", "18:00", "gent"),
-                  fixture("2", "Verplaatste wedstrijd", "2026-12-27", "15:00", "eeklo")]
+                  fixture("2", "Verplaatste wedstrijd", "2026-12-27", "15:00", "eeklo", home=True)]
         twizzit = [fixture("3", "HBC Izegem - J18", "2026-12-19", "16:30", "izegem"),
-                   fixture("4", "Eeklo - J18", "2026-12-18", "14:00", "eeklo", "Sporthal Krekel")]
+                   fixture("4", "J18 - Eeklo", "2026-12-18", "14:00", "eeklo", "Sporthal Krekel", home=True)]
         plain, markup = check.render_report(clubee, twizzit, [], dt.date(2026, 12, 14))
         for value in (plain, markup):
             self.assertLess(value.index("Verplaatste wedstrijd"), value.index("HBC Izegem - J18"))
@@ -26,6 +26,23 @@ class ReportLayoutTests(unittest.TestCase):
             self.assertIn("Locatie controleren", value)
         self.assertIn("<table", markup)
         self.assertIn("Open wedstrijd in Clubee", markup)
+
+    def test_away_venue_only_is_not_reported_and_never_highlighted(self):
+        clubee = [fixture("1", "Uitmatch", "2026-12-19", "18:00", "gent", "Clubee-zaal")]
+        twizzit = [fixture("2", "Uitmatch", "2026-12-19", "18:00", "gent", "Twizzit-zaal")]
+        plain, markup = check.render_report(clubee, twizzit, [], dt.date(2026, 12, 14))
+        for value in (plain, markup):
+            self.assertIn("Geen verschillen gevonden", value)
+            self.assertNotIn("Locatie controleren", value)
+            self.assertNotIn("Clubee-zaal", value)
+        twizzit[0]["time"] = "19:00"
+        plain, markup = check.render_report(clubee, twizzit, [], dt.date(2026, 12, 14))
+        for value in (plain, markup):
+            self.assertIn("Uur verschilt", value)
+            self.assertNotIn("Locatie controleren", value)
+            self.assertIn("Clubee-zaal", value)
+        self.assertIn("<div>Locatie: Clubee-zaal</div>", markup)
+        self.assertIn("<div>Locatie: Twizzit-zaal</div>", markup)
 
     def test_unknown_or_ambiguous_is_not_called_missing(self):
         clubee = [fixture("1", "A", "2026-12-19", "18:00", "gent"),
