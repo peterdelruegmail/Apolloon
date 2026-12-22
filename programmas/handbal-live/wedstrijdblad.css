@@ -189,6 +189,31 @@ footer {
   }
 }
 
+@media(max-width:600px) {
+  .score.extended-score {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .score.extended-score > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .score.extended-score > span:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .score.extended-score > span {
+    overflow-wrap: anywhere;
+  }
+
+  .score.extended-score > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 @media print {
   @page {
     size: A4;

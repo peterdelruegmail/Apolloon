@@ -59,17 +59,36 @@ function parseSheet(string $game, string $line): array {
             array_unshift($aliases[$i], $full);
         }
     }
-    $pattern = "~^H([1-9])\s*(\d+)'(\d+)''\s*(.*?)\s+-\s+(.*?)(?:\s*#(\d+)\s*(.*))?$~u";
-    $actions = $g->query('//div[contains(@class,"__action")]');
-    $read = static function (DOMNode $n) use ($pattern): ?array {
-        $s = str_replace(['’','"','″'], ["'","''","''"], sheetText($n));
-        return preg_match($pattern, $s, $m) ? $m : null;
+    // A structured action has a separate Clubee period code and clock. Do not
+    // concatenate these: ET4 + 80:00 becomes ET480 and is ambiguous otherwise.
+    $clockPattern = "~^(\d+)'(\d+)''$~u";
+    $infoPattern = "~^(.*?)\s+-\s+(.*?)(?:\s*#(\d+)\s*(.*))?$~u";
+    $pattern = "~^((?:H|ET)[1-9])\s*(\d+)'(\d+)''\s*(.*?)\s+-\s+(.*?)(?:\s*#(\d+)\s*(.*))?$~u";
+    $clean = static fn(DOMNode $n): string => str_replace(['’','"','″'], ["'","''","''"], sheetText($n));
+    $read = static function (DOMNode $n) use ($g, $clean, $pattern, $clockPattern, $infoPattern): ?array {
+        $time = $g->query('./div[contains(@class,"_actionTime")]/div[1]', $n);
+        $info = $g->query('./div[contains(@class,"_actionInfo")]', $n);
+        if ($time->length === 1 && $info->length === 1) {
+            $code = $g->query('./div[1]', $time->item(0));
+            $clock = $g->query('./span[1]', $time->item(0));
+            if ($code->length === 1 && $clock->length === 1
+                && preg_match('~^[A-Za-z][A-Za-z0-9_-]{0,15}$~D', sheetText($code->item(0)))
+                && preg_match($clockPattern, $clean($clock->item(0)), $t)
+                && preg_match($infoPattern, $clean($info->item(0)), $a)) {
+                return ['', strtoupper(sheetText($code->item(0))), $t[1], $t[2],
+                    $a[1], $a[2], $a[3] ?? '', $a[4] ?? ''];
+            }
+        }
+        return preg_match($pattern, $clean($n), $m) ? $m : null;
     };
-    $matches = [];
-    foreach ($actions as $n) {
-        if (preg_match('/__action(?:\s|$)/', $n->getAttribute('class')) && ($m = $read($n))) $matches[] = $m;
+    $matches = []; $unparsed = []; $explicit = false;
+    foreach ($g->query('//*[contains(@class,"_action")]') as $n) {
+        if (!preg_match('/_action(?:\s|$)/', $n->getAttribute('class'))) continue;
+        $explicit = true;
+        if ($m = $read($n)) $matches[] = $m;
+        else $unparsed[] = sheetText($n);
     }
-    if (!$matches) {
+    if (!$explicit) {
         $nodes = [];
         foreach ($g->query('//div|//li|//tr|//article') as $n) {
             if (($m = $read($n)) && strlen($m[4]) <= 90 && strlen(sheetText($n)) <= 360) $nodes[] = [$n,$m];
@@ -90,7 +109,10 @@ function parseSheet(string $game, string $line): array {
             if (strlen($t[1]) > strlen($teams[$i])) $teams[$i] = $t[1];
             break;
         }
-        $events[] = ['period'=>(int)$m[1],'minute'=>(int)$m[2],'second'=>(int)$m[3],'kind'=>$m[4],'side'=>$side,'unassigned'=>$side === null ? $raw : '', 'nr'=>$m[6] ?? '', 'name'=>$name !== '' ? $name : $staff];
+        $code = $m[1];
+        $period = preg_match('/^H([1-9])$/D', $code, $p) ? (int)$p[1]
+            : (preg_match('/^ET([1-9])$/D', $code, $p) ? 2 + (int)$p[1] : null);
+        $events[] = ['period'=>$period,'periodCode'=>$code,'minute'=>(int)$m[2],'second'=>(int)$m[3],'kind'=>$m[4],'side'=>$side,'unassigned'=>$side === null ? $raw : '', 'nr'=>$m[6] ?? '', 'name'=>$name !== '' ? $name : $staff];
     }
     $players = []; $staff = [];
     foreach ($l->query('//table') as $table) {
@@ -127,19 +149,51 @@ function parseSheet(string $game, string $line): array {
         if (count(array_filter($numbers, 'ctype_digit')) !== count($numbers)) continue;
         foreach ($teams as $i => $team) if ($score !== null && in_array($cells[0], [$team,$names[$i]], true) && array_sum($numbers) === $score[$i]) $halftime[$i] = (int)$cells[1];
     }
-    $running = $first = [0,0]; $periods = []; $unassigned = 0;
+    $running = $first = [0,0]; $periods = []; $unassigned = 0; $lastH2 = null; $unknownPeriods = [];
     foreach ($events as &$e) {
-        $i = $e['side']; $periods[$e['period']] = true;
+        $i = $e['side']; $periods[$e['periodCode']] = true;
+        if ($e['period'] === null) $unknownPeriods[$e['periodCode']] = true;
         if ($i === null) ++$unassigned;
         if ($i !== null && in_array($e['kind'], ['Goal','7-meter throw scored'], true)) {
             ++$running[$i];
-            if ($e['period'] === 1) ++$first[$i];
+            if ($e['periodCode'] === 'H1') ++$first[$i];
         }
         $e['team'] = $i === null ? null : $teams[$i]; $e['score'] = $running;
+        if ($e['periodCode'] === 'H2') $lastH2 = $running;
         unset($e['side']);
     }
     unset($e);
-    if ($running === $score && isset($periods[1],$periods[2]) && count($periods) === 2) foreach ($first as $i => $n) if ($halftime[$i] === null) $halftime[$i] = $n;
+    if ($running === $score && !$unparsed && !$unknownPeriods && isset($periods['H1'],$periods['H2'])) foreach ($first as $i => $n) if ($halftime[$i] === null) $halftime[$i] = $n;
+    $shootout = null; $regulation = null;
+    // Clubee can encode a full shootout in the last playing period at its end
+    // clock (e.g. ET4 80:00). The source has no separate shootout flag. Only
+    // label the inferred series when the clock, tied preceding score, multiple
+    // attempts by both teams and final score corroborate it. Otherwise retain
+    // every action under its original period without guessing.
+    if ($events && $running === $score && !$unparsed && !$unknownPeriods && !$unassigned) {
+        $last = $events[count($events) - 1];
+        $endClocks = ['H2'=>[40,50,60], 'ET2'=>[50,60,70], 'ET4'=>[60,70,80]];
+        if ($last['second'] === 0 && in_array($last['minute'], $endClocks[$last['periodCode']] ?? [], true)) {
+            $start = count($events) - 1;
+            while ($start > 0 && $events[$start-1]['periodCode'] === $last['periodCode']
+                && $events[$start-1]['minute'] === $last['minute'] && $events[$start-1]['second'] === 0) --$start;
+            $attempts = array_slice($events, $start);
+            $before = $start > 0 ? $events[$start-1]['score'] : [0,0];
+            $kinds = array_column($attempts, 'kind');
+            $sides = array_unique(array_column($attempts, 'team'));
+            if ($start > 0 && count($attempts) >= 4 && count($sides) === 2
+                && $before[0] === $before[1] && $score[0] !== $score[1]
+                && !array_diff($kinds, ['Goal','7-meter throw scored','7-meter throw missed'])
+                && array_intersect($kinds, ['7-meter throw scored','7-meter throw missed'])) {
+                $shootout = ['before'=>$before, 'score'=>[$score[0]-$before[0], $score[1]-$before[1]],
+                    'periodCode'=>$last['periodCode'], 'minute'=>$last['minute'], 'inferred'=>true];
+                for ($i = $start; $i < count($events); ++$i) $events[$i]['shootout'] = true;
+                if ($last['periodCode'] === 'H2') $lastH2 = $before;
+            }
+        }
+        if (count(array_filter(array_keys($periods), static fn(string $code): bool => str_starts_with($code, 'ET'))) > 0
+            || $shootout !== null) $regulation = $lastH2;
+    }
     $totals = [];
     foreach ($players as $i => &$rows) {
         if (!$rows || in_array(null, array_column($rows, 3), true) || in_array(null, array_column($rows, 4), true)) { $totals[] = null; continue; }
@@ -150,6 +204,7 @@ function parseSheet(string $game, string $line): array {
     }
     unset($rows);
     $verified = $score === null || !$events || in_array(null, $totals, true) ? null
-        : $unassigned === 0 && $running === $score && $totals === $score && $first === $halftime;
-    return compact('teams','players','staff','events','score','halftime','verified') + ['unassigned' => $unassigned];
+        : $unassigned === 0 && !$unparsed && !$unknownPeriods && $running === $score && $totals === $score && $first === $halftime;
+    return compact('teams','players','staff','events','score','halftime','verified','regulation','shootout','unparsed')
+        + ['unassigned' => $unassigned, 'unknownPeriods' => array_keys($unknownPeriods)];
 }

@@ -38,6 +38,12 @@ Een voorbeeld van een competitiepagina is `first-division-m--982001v4`. De codes
 
 Broncode: [competition-menu.php](competition-menu.php), [competition-data.php](competition-data.php), [club-ticker-data.php](club-ticker-data.php), [ranking-links.php](ranking-links.php), [ranking/api.php](ranking/api.php), [ranking/clubee.php](ranking/clubee.php), [wedstrijdblad-data.php](wedstrijdblad-data.php), [wedstrijdblad-parser.php](wedstrijdblad-parser.php) en [match.php](match.php).
 
+## Wedstrijdblad: verlengingen en strafworpen
+
+Het wedstrijdblad leest de Clubee-periode (H1/H2, ET1–ET4 enz.) en wedstrijdklok afzonderlijk uit alle herkenbare gamesheet-acties. Elke verlengingsperiode krijgt een eigen kop; rust wordt alleen bij de eerste helft getoond. Onbekende periodecodes blijven zichtbaar en niet-verwerkbare bronacties worden expliciet vermeld, zodat een onvolledige verwerking niet als geslaagd wordt gepresenteerd.
+
+Bij bekerwedstrijd 3053732 registreert Clubee de strafworpen als een reeks acties in ET4 bij 80:00, zonder aparte strafworpenperiode. Wanneer een reeks aan het bekende eindtijdstip volgt op een gelijke stand, beide ploegen deelnemen en de acties en eindstand overeenkomen, toont het wedstrijdblad de afgeleide strafworpenreeks apart. Zonder voldoende aanwijzingen blijven de acties in hun oorspronkelijke periode staan. Het officiële totaal en de spelersstatistieken blijven zoals Clubee ze aanlevert.
+
 ## Logo's en zichtbare links
 
 Logo's worden met de door Clubee geleverde afbeeldingsadressen geladen. De toegestane hosts in de code zijn `www.clubee.com`, `clubee.com`, `clubee-websites-prod.s3.eu-central-1.amazonaws.com` en `d28kyj1r8oju1l.cloudfront.net`. Dit zijn afbeeldingsbronnen, geen extra wedstrijd-API's.
