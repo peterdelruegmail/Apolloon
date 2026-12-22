@@ -54,6 +54,41 @@ async function run() {
         assert.equal(elements.report.innerHTML.includes('class="check error"'), !verified);
         assert.equal(elements.report.innerHTML.includes('Controle geslaagd'), verified);
     }
+    const event = (periodCode, minute, score, kind, team, shootout = false) => ({
+        periodCode, minute, second: 0, score, kind, team, shootout, nr: '7', name: 'Test Player'
+    });
+    data = {...data, verified: true, score: [4,5], halftime: [1,0], regulation: [1,1],
+        shootout: {before: [3,3], score: [1,2], minute: 80, periodCode: 'ET4', inferred: true},
+        events: [
+            event('H1', 1, [1,0], 'Goal', 'Home'), event('H2', 35, [1,1], 'Goal', 'Away'),
+            event('ET1', 61, [2,1], 'Goal', 'Home'), event('ET2', 66, [2,2], 'Goal', 'Away'),
+            event('ET3', 71, [2,3], 'Goal', 'Away'), event('ET4', 77, [3,3], 'Goal', 'Home'),
+            event('ET4', 80, [4,3], '7-meter throw scored', 'Home', true),
+            event('ET4', 80, [4,4], 'Goal', 'Away', true),
+            event('ET4', 80, [4,4], '7-meter throw missed', 'Home', true),
+            event('ET4', 80, [4,5], '7-meter throw scored', 'Away', true)
+        ]};
+    await load();
+    const report = elements.report.innerHTML;
+    assert.match(report, /Na reguliere speeltijd 1 – 1/);
+    assert.match(report, /Na verlengingen 3 – 3/);
+    assert.match(report, /Strafworpen 1 – 2/);
+    for (let n = 1; n <= 4; n++) assert(report.includes('Verlenging ' + n));
+    assert.match(report, /Strafworpenreeks \(afgeleid uit Clubee\)/);
+    assert.match(report, /Strafworp gemist/);
+    assert.match(report, /Strafworp gescoord/);
+    assert.equal((report.match(/<b>Rust /g) || []).length, 1, 'Only the first half ends with the half-time score');
+    elements.save.onclick();
+    assert((await saved.text()).includes(report), 'Offline report includes overtime and shootout');
+    data = {...data, verified: false, shootout: null, unknownPeriods: ['SO'],
+        unparsed: ['<source>'], events: [...data.events, event('SO', 81, [4,5], 'New source action', 'Home')]};
+    await load();
+    assert.match(elements.report.innerHTML, /Bronperiode SO/);
+    assert.match(elements.report.innerHTML, /New source action/);
+    assert.match(elements.report.innerHTML, /Onbekende periodecode\(s\)/);
+    assert.match(elements.report.innerHTML, /1 bronactie\(s\)/);
+    assert.match(elements.report.innerHTML, /&lt;source&gt;/);
+    assert.doesNotMatch(elements.report.innerHTML, /<source>/);
     console.log('Wedstrijdblad display tests passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -7,11 +7,14 @@ function check(bool $condition, string $message): void {
 function page(string $body): string {
     return '<html><head><title>Home / Away - Match</title></head><body>' . $body . '</body></html>';
 }
-function lineup(array $stats): string {
-    $cells = array_merge(['7', 'Test Player'], $stats);
-    $table = '<table><thead><tr><th>7MS</th><th>7MM</th></tr></thead><tbody><tr><td>'
-        . implode('</td><td>', $cells) . '</td></tr></tbody></table>';
-    return page('<section>' . $table . '<p>Trainer (Coach)</p></section><section>' . $table . '</section>');
+function lineup(array $stats, ?array $awayStats = null): string {
+    $table = static function (array $values): string {
+        $cells = array_merge(['7', 'Test Player'], $values);
+        return '<table><thead><tr><th>7MS</th><th>7MM</th></tr></thead><tbody><tr><td>'
+            . implode('</td><td>', $cells) . '</td></tr></tbody></table>';
+    };
+    return page('<section>' . $table($stats) . '<p>Trainer (Coach)</p></section><section>'
+        . $table($awayStats ?? $stats) . '</section>');
 }
 $zeros = lineup(array_fill(0, 8, '0'));
 $upcoming = parseSheet(page('<span>20:15</span>'), $zeros);
@@ -81,4 +84,45 @@ foreach ([['<title>Service unavailable</title>', '<title>Service unavailable</ti
     }
     throw new RuntimeException('Invalid page accepted');
 }
+// Clubee match 3053732 uses ET1..ET4 and registers the shootout at ET4
+// 80:00. Use the same DOM shape and clock/phase pattern with fictitious teams.
+function action(string $period, string $clock, string $kind, string $team): string {
+    return '<div class="example_action"><div class="example_actionTime"><div><div>'
+        . $period . '</div><span>' . $clock . '</span></div></div><div class="example_actionInfo">'
+        . $kind . ' - ' . $team . ' #7 Test Player</div></div>';
+}
+$normalAndExtra = [
+    action('H1', "1'00''", 'Goal', 'Home'),
+    action('H2', "35'00''", 'Goal', 'Away'),
+    action('ET1', "61'00''", 'Goal', 'Home'),
+    action('ET2', "66'00''", 'Goal', 'Away'),
+    action('ET3', "71'00''", 'Goal', 'Away'),
+    action('ET4', "77'00''", 'Goal', 'Home'),
+];
+$shootoutActions = [
+    action('ET4', "80'00''", '7-meter throw scored', 'Home'),
+    action('ET4', "80'00''", 'Goal', 'Away'),
+    action('ET4', "80'00''", '7-meter throw missed', 'Home'),
+    action('ET4', "80'00''", '7-meter throw scored', 'Away'),
+];
+$extendedLineup = lineup(['0','4','1','1','0','0','0','0'], ['0','5','1','0','0','0','0','0']);
+$extendedGame = page('<div class="match_score">4 : 5</div>' . implode('', array_reverse(array_merge($normalAndExtra, $shootoutActions))));
+$extended = parseSheet($extendedGame, $extendedLineup);
+check(count($extended['events']) === 10 && $extended['unparsed'] === [], 'All normal, extra time and shootout actions retained');
+check(array_column(array_slice($extended['events'], 0, 6), 'periodCode') === ['H1','H2','ET1','ET2','ET3','ET4'], 'Period codes retained in chronological order');
+check($extended['halftime'] === [1,0] && $extended['regulation'] === [1,1], 'Regular time and half time are distinct');
+check($extended['shootout']['before'] === [3,3] && $extended['shootout']['score'] === [1,2], 'Shootout is separated from overtime');
+check(count(array_filter($extended['events'], static fn($e) => !empty($e['shootout']))) === 4, 'Only the terminal repeated-clock series is marked as shootout');
+check($extended['verified'] === true && $extended['events'][9]['score'] === [4,5], 'Final, running and lineup scores reconcile');
+$ordinary = parseSheet(page('<div class="match_score">3 : 4</div>'
+    . action('ET4', "80'00''", 'Goal', 'Away') . implode('', array_reverse($normalAndExtra))),
+    lineup(['0','3','0','0','0','0','0','0'], ['0','4','0','0','0','0','0','0']));
+check($ordinary['shootout'] === null && count($ordinary['events']) === 7 && $ordinary['verified'] === true, 'A genuine goal at the final clock is not mislabeled');
+$unknownPeriod = parseSheet(page('<div class="match_score">4 : 5</div>'
+    . action('SO', "81'00''", 'New source action', 'Home') . implode('', array_reverse(array_merge($normalAndExtra, $shootoutActions)))), $extendedLineup);
+check(count($unknownPeriod['events']) === 11 && $unknownPeriod['unknownPeriods'] === ['SO']
+    && $unknownPeriod['verified'] === false, 'An unexpected structured period remains visible and is not silently verified');
+$badAction = parseSheet(str_replace('</body>', '<div class="example_action">Unknown source action without clock</div></body>', $extendedGame), $extendedLineup);
+check(count($badAction['events']) === 10 && $badAction['unparsed'] === ['Unknown source action without clock']
+    && $badAction['verified'] === false && $badAction['shootout'] === null, 'Unparsable source action retained and verification withheld');
 echo "Wedstrijdblad parser tests passed.\n";
