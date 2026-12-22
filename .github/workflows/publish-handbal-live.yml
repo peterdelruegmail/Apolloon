@@ -6,6 +6,8 @@ on:
     paths:
       - 'programmas/handbal-live/**'
       - '.github/scripts/publish_handbal_live.py'
+      - '.github/scripts/check_handbal_live_assets.py'
+      - '.github/scripts/test_publish*.py'
       - '.github/workflows/publish-handbal-live.yml'
   workflow_dispatch:
     inputs:
@@ -34,8 +36,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test publication safeguards
-        run: python3 .github/scripts/test_publish.py
-      - name: Check and publish changed files
+        run: python3 -m unittest discover -s .github/scripts -p "test_publish*.py"
+      - name: Check versions, publish and verify live assets
         env:
           GH_TOKEN: ${{ github.token }}
           FTP_HOST: ftp.guytnbe.webhosting.be
