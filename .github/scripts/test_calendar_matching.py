@@ -114,6 +114,35 @@ class CalendarMatchingTests(unittest.TestCase):
         self.assertEqual(self.result(clubee, twizzit),
                          ([("Locatie controleren", "c1", "t1")], [], 1))
 
+    def test_mimosa_address_is_same_venue_in_both_directions(self):
+        names = ("Sportcentrum Mimosa Kortrijk",
+                 "Sportcentrum Mimosa - Mimosalaan, 8500 Kortrijk, Belgium")
+        for first, second in itertools.permutations(names):
+            with self.subTest(clubee=first, twizzit=second):
+                clubee = [self.fixture("c1", home=True, location=first)]
+                twizzit = [self.fixture("t1", home=True, location=second)]
+                self.assertEqual(self.result(clubee, twizzit), ([], [], 1))
+
+    def test_mimosa_address_does_not_hide_time_difference(self):
+        clubee = [self.fixture("c1", home=True, location="Sportcentrum Mimosa Kortrijk")]
+        twizzit = [self.fixture("t1", home=True, time="13:45",
+                               location="Sportcentrum Mimosa - Mimosalaan, 8500 Kortrijk, Belgium")]
+        self.assertEqual(self.result(clubee, twizzit),
+                         ([("Uur verschilt", "c1", "t1")], [], 1))
+
+    def test_mimosa_is_not_equivalent_to_another_venue(self):
+        clubee = [self.fixture("c1", home=True, location="Sportcentrum Mimosa Kortrijk")]
+        for other_venue in ("Sportcampus Lange Munte", "Sportcentrum Mimosa Gent"):
+            with self.subTest(venue=other_venue):
+                twizzit = [self.fixture("t1", home=True, location=other_venue)]
+                self.assertEqual(self.result(clubee, twizzit),
+                                 ([("Locatie controleren", "c1", "t1")], [], 1))
+
+    def test_other_venue_matching_unchanged(self):
+        clubee = [self.fixture("c1", home=True)]
+        twizzit = [self.fixture("t1", home=True, location="Sporthal Vordensteyn - straat")]
+        self.assertEqual(self.result(clubee, twizzit), ([], [], 1))
+
     def test_unknown_team_is_never_linked(self):
         clubee = [self.fixture("c1", team=None)]
         twizzit = [self.fixture("t1", team=None)]

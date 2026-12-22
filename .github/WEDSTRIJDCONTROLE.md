@@ -18,10 +18,11 @@ De controle verandert niets in Clubee of Twizzit.
 ## Versie herkennen
 
 De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
-De huidige versie is **1.3.0**: zaalverschillen worden alleen bij thuiswedstrijden
-gecontroleerd. De afwijkingen staan in één chronologische lijst, met Clubee en
+De huidige versie is **1.3.1**: Sportcentrum Mimosa Kortrijk wordt ook met het
+Mimosalaan-adres als dezelfde zaal herkend. Zaalverschillen worden alleen bij
+thuiswedstrijden gecontroleerd. De afwijkingen staan in één chronologische lijst, met Clubee en
 Twizzit naast elkaar in de e-mail en het HTML-rapport. Het onderwerp van iedere e-mail eindigt
-op `- v1.3.0`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+op `- v1.3.1`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
 staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
 Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
 uitgevoerde code terug te vinden is.
@@ -86,7 +87,9 @@ koppeling kunnen ook tornooien, oefenwedstrijden of samengestelde activiteiten z
 De twee U12-ploegen kunnen bij gelijknamige tegenstanders handmatige controle vragen.
 
 Locaties worden alleen bij thuiswedstrijden vergeleken als beide bronnen er een
-vermelden; afwijkende zaalnamen worden ter controle gemeld. Bij uitwedstrijden
+vermelden; afwijkende zaalnamen worden ter controle gemeld. De schrijfwijzen
+**Sportcentrum Mimosa Kortrijk** en **Sportcentrum Mimosa - Mimosalaan, 8500 Kortrijk, Belgium**
+gelden als dezelfde zaal; het adresverschil leidt niet tot een melding. Bij uitwedstrijden
 worden zaalverschillen genegeerd, maar de locatie blijft informatief zichtbaar
 als de wedstrijd om een andere reden in het rapport staat. Deze controle bewijst
 niet dat alle zalen overeenkomen. Clubee geeft in de API een UTC-suffix, terwijl de zichtbare kalender
