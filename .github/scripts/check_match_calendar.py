@@ -17,7 +17,7 @@ import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 ROOT = "https://www.clubee.com/handballbelgium"
 ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
         "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
@@ -291,7 +291,7 @@ def compare(clubee, twizzit):
             changes.append("Uur verschilt")
         if game.get("date_unknown") or game.get("time_unknown"):
             changes.append("Datum/uur onbekend in Clubee")
-        if other["location"] and game["location"]:
+        if game["home"] is True and other["location"] and game["location"]:
             if normalize(game["location"]) not in normalize(other["location"]):
                 changes.append("Locatie controleren")
         if changes:
@@ -352,7 +352,7 @@ REPORT_NOTES = (
     "Volgorde bij een datumverschil: de vroegste bekende datum en tijd uit beide bronnen.",
     "Niet gevonden betekent: geen kandidaat in de opgehaalde gegevens. Dat is geen afgelasting.",
     "Een activiteit die alleen in Twizzit staat, kan ook een tornooi of oefenmatch zijn.",
-    "Locaties worden alleen vergeleken als beide bronnen een locatie vermelden.",
+    "Locaties worden alleen bij thuiswedstrijden vergeleken, als beide bronnen een locatie vermelden. Uitwedstrijden: locatieverschillen worden genegeerd.",
     "Clubee-uren volgen de zichtbare wedstrijdpagina; 00:00 en opvallende datums eerst navragen.",
     "Er is niets in de kalenders aangepast.",
 )
@@ -377,7 +377,7 @@ def render_report(clubee, twizzit, errors, today):
     if errors:
         lines += ["Problemen bij ophalen (geen volledige vergelijking):", *errors, ""]
     if not entries and not errors:
-        lines += ["Geen verschillen gevonden in datum, uur en tegenstander.", ""]
+        lines += ["Geen verschillen gevonden volgens de gecontroleerde velden.", ""]
     escape = html.escape
 
     def missing(label, source):
@@ -428,7 +428,7 @@ def render_report(clubee, twizzit, errors, today):
              '<th scope="col" style="width:50%;background:#342252;color:white;text-align:left;padding:8px">Clubee</th>'
              '<th scope="col" style="width:50%;background:#342252;color:white;text-align:left;padding:8px">Twizzit</th>'
              '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>') if rows else (
-                 '<p>Geen verschillen gevonden in datum, uur en tegenstander.</p>' if not errors else "")
+                 '<p>Geen verschillen gevonden volgens de gecontroleerde velden.</p>' if not errors else "")
     notes = "".join(f"<li>{escape(note)}</li>" for note in REPORT_NOTES)
     markup = (f'<main class="calendar-report" style="font:15px/1.5 Arial,sans-serif;'
               f'color:#232032;max-width:900px;margin:auto"><h1 style="font-size:21px">{heading}</h1>'
