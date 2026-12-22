@@ -8,4 +8,9 @@ DirectoryIndex index.html
         Header always set Pragma "no-cache"
         Header always set Expires "0"
     </FilesMatch>
+    # De wedstrijdbladcode verandert geregeld. Valideer deze assets bij elke
+    # nieuwe paginaopening, ook als de bestandsnaam ongewijzigd blijft.
+    <FilesMatch "^wedstrijdblad\.(js|css)$">
+        Header always set Cache-Control "no-cache, must-revalidate, max-age=0"
+    </FilesMatch>
 </IfModule>
