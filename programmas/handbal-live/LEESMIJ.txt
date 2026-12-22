@@ -16,7 +16,8 @@ Installeren
 
 OUDE PAGINA / CACHE
 Upload ook het verborgen bestand .htaccess naar dezelfde map op Apache-hosting.
-Het kiest index.html als startpagina en voorkomt caching van de HTML-pagina's.
+Het kiest index.html als startpagina en voorkomt oude HTML-, JavaScript- en
+CSS-bestanden door opslag te verbieden of hercontrole te verplichten.
 Bestaat er in deze map al een .htaccess, voeg de regels toe aan het bestaande
 bestand in plaats van dat te overschrijven. Wis na upload eenmaal de browsercache
 en eventuele hosting/CDN-cache, omdat een eerder opgeslagen pagina nog kan bestaan.
@@ -128,8 +129,8 @@ Pas de kleurwaarden bovenaan dat bestand aan. Bijvoorbeeld:
   --page-background: #ffffff;  (achtergrond)
   --text-color: #000000;       (tekst en score)
   --secondary-text: #444444;   (meldingen en toelichting)
-Upload daarna alleen styles.css opnieuw. Ververs met Ctrl+F5 als de browser
-nog de oude kleuren toont. styles.css moet naast de HTML-bestanden staan.
+Verhoog daarna de ?v= van styles.css in index.html en score.html en publiceer
+deze bestanden samen met styles.css. styles.css moet naast de HTML-bestanden staan.
 
 De overige opmaak staat in afzonderlijke CSS-bestanden:
 - index.css: competitieformulier en wedstrijdkaarten.
@@ -141,6 +142,19 @@ De overige opmaak staat in afzonderlijke CSS-bestanden:
 Upload bij deze update de gewijzigde HTML/JavaScript-bestanden en alle nieuwe
 CSS-bestanden samen. Het gedownloade wedstrijdblad neemt de actuele CSS mee,
 zodat het bestand zonder internetverbinding en met dezelfde afdrukopmaak werkt.
+
+AUTOMATISCHE PUBLICATIECONTROLE (GitHub Actions)
+De workflow Publish Handbal Live controleert vóór de FTP-upload of gewijzigde
+JavaScript- en CSS-bestanden een nieuwe ?v= hebben in alle verwijzende pagina's.
+Neem de aangepaste HTML mee bij een manuele publicatie. Bij een gedeeld bestand
+moet de nieuwe versie op iedere pagina staan (ook in ranking/ waar van toepassing).
+Na de upload controleert de workflow de gewone HTTPS-URL's op beide Apolloon-hostnamen:
+alle HTML-pagina's, de daarin gebruikte JS/CSS-versies en gewijzigde JS/CSS-bestanden.
+De inhoud moet overeenkomen met de GitHub-bestanden en Cache-Control moet
+hercontrole of geen opslag afdwingen. Bij een afwijking mislukt de workflow,
+ook als de FTP-upload zelf al geslaagd is. Het rapport staat in de Actions-log.
+Dit is een HTTP-controle; de functionele weergave van Clubee-gegevens en de
+werking in een browser blijven afzonderlijke controles.
 
 Controle na upload
 - Controleer of de wedstrijdkeuze wordt gevuld.

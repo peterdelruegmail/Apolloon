@@ -10,6 +10,8 @@ import subprocess
 import sys
 import urllib.request
 
+import check_handbal_live_assets as assets
+
 PREFIX = "programmas/handbal-live/"
 
 
@@ -139,17 +141,27 @@ def main():
         raise ValueError("Publiceren is alleen toegestaan vanaf main.")
     base = previous_successful_push() if event_name == "push" else ""
     paths = files_to_publish(event, event_name, os.environ.get("PUBLISH_FILES", ""), base)
-    if not paths:
-        print("Geen gewijzigde websitebestanden om te publiceren.")
-        return
+    pages = assets.local_pages()
     validate(paths)
-    with connect() as client:
-        upload(client, paths, os.environ.get("GITHUB_RUN_ID", "local"))
+    if paths:
+        with connect() as client:
+            print("Controleer assetversies vóór publicatie.", flush=True)
+            assets.validate_versions(client, paths, pages)
+            # Upload assets before HTML so a new page never references an
+            # asset that has not been uploaded yet.
+            ordered = sorted(paths, key=lambda path: (path.endswith(".html"), path))
+            upload(client, ordered, os.environ.get("GITHUB_RUN_ID", "local"))
+    else:
+        print("Geen gewijzigde websitebestanden om te publiceren.")
+    print("Controleer de gewone livepagina's, JavaScript/CSS en caching.", flush=True)
+    checked = assets.verify_live(pages, paths=paths)
+    print(f"Livecontrole geslaagd: {checked} URL's.", flush=True)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write("Gepubliceerd naar Handbal-Live:\n\n")
             handle.writelines("- " + path[len(PREFIX):] + "\n" for path in paths)
+            handle.write(f"\nLivecontrole geslaagd: {checked} URL’s, inhoud en Cache-Control gecontroleerd.\n")
 
 
 if __name__ == "__main__":
