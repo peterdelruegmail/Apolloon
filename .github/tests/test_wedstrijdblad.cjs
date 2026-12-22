@@ -73,9 +73,14 @@ async function run() {
     data.events.forEach((e, i) => { e.actionId = i+1; });
     await load();
     const report = elements.report.innerHTML;
+    assert.match(report, /Rust 1 – 0/);
     assert.match(report, /Na reguliere speeltijd 1 – 1/);
+    assert.match(report, /Na verlenging 1 2 – 1/);
+    assert.match(report, /Na verlenging 2 2 – 2/);
+    assert.match(report, /Na verlenging 3 2 – 3/);
     assert.match(report, /Na verlengingen 3 – 3/);
-    assert.match(report, /Strafworpen 1 – 2/);
+    assert.match(report, /Strafworpen 1 – 2 \(4 pogingen; eindstand 4 – 5\)/);
+    assert.doesNotMatch(report, /Na 10 strafworpen:/, 'A series that stops early has no invented attempts or subtotal');
     for (let n = 1; n <= 4; n++) assert(report.includes('Verlenging ' + n));
     assert.match(report, /Strafworpenreeks \(afgeleid uit Clubee\)/);
     assert.match(report, /Strafworp gemist/);
@@ -85,6 +90,34 @@ async function run() {
     assert.equal((report.match(/<b>Rust /g) || []).length, 1, 'Only the first half ends with the half-time score');
     elements.save.onclick();
     assert((await saved.text()).includes(report), 'Offline report includes overtime and shootout');
+    const shortData = data;
+    const series = [
+        event('ET4', 80, [3,3], '7-meter throw missed', 'Away', true),
+        event('ET4', 80, [4,3], 'Goal', 'Home', true),
+        event('ET4', 80, [4,4], 'Goal', 'Away', true),
+        event('ET4', 80, [5,4], 'Goal', 'Home', true),
+        event('ET4', 80, [5,5], 'Goal', 'Away', true),
+        event('ET4', 80, [6,5], 'Goal', 'Home', true),
+        event('ET4', 80, [6,6], 'Goal', 'Away', true),
+        event('ET4', 80, [7,6], 'Goal', 'Home', true),
+        event('ET4', 80, [7,7], 'Goal', 'Away', true),
+        event('ET4', 80, [7,7], '7-meter throw missed', 'Home', true),
+        event('ET4', 80, [7,7], '7-meter throw missed', 'Home', true),
+        event('ET4', 80, [7,8], 'Goal', 'Away', true)
+    ];
+    data = {...shortData, score: [7,8], shootout: {...shortData.shootout, score: [4,5]},
+        events: [...shortData.events.slice(0,6), ...series]};
+    data.events.forEach((e, i) => { e.actionId = i+1; });
+    await load();
+    const longerReport = elements.report.innerHTML;
+    assert.match(longerReport, /Na 10 strafworpen: 4 – 4 \(totaal 7 – 7\)/);
+    assert.match(longerReport, /Strafworpen 4 – 5 \(12 pogingen; eindstand 7 – 8\)/);
+    assert(longerReport.indexOf('data-action-id="16"') < longerReport.indexOf('Na 10 strafworpen:'));
+    assert(longerReport.indexOf('Na 10 strafworpen:') < longerReport.indexOf('data-action-id="17"'));
+    data = {...data, orderVerified: false};
+    await load();
+    assert.doesNotMatch(elements.report.innerHTML, /Na 10 strafworpen:/, 'No unverified partial shootout score');
+    data = shortData;
     data = {...data, verified: false, actionIdsUsed: false, orderVerified: false, shootout: null, unknownPeriods: ['SO'],
         unparsed: ['<source>'], events: [...data.events, event('SO', 81, [4,5], 'New source action', 'Home')]};
     await load();
