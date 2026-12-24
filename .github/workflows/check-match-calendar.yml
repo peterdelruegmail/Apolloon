@@ -1,0 +1,61 @@
+name: Wekelijkse wedstrijdcontrole
+
+on:
+  push:
+    branches: [codex/herverzend-weekrapport-20261224]
+    paths: ['.github/workflows/check-match-calendar.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wedstrijdcontrole-refs/heads/main
+  cancel-in-progress: false
+
+jobs:
+  smtp-password-test:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Controleer app-wachtwoord zonder het te tonen of mail te versturen
+        env:
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SMTP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import smtplib
+          import ssl
+
+          username = os.environ.get("MAIL_FROM", "")
+          password = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")
+          if hashlib.sha256(username.encode()).hexdigest() != "47fa3382b0c6cb573e7f6716df519ef584f9db18868dc4bd8b4b1ac2ac96756a":
+              raise SystemExit("Afzender ontbreekt of is gewijzigd; test afgebroken.")
+          if not re.fullmatch(r"[a-zA-Z0-9]{16}", password):
+              raise SystemExit("Het secret heeft niet het verwachte formaat van een Google-app-wachtwoord. Geen aanmeldpoging gedaan.")
+          print("Het secret heeft het verwachte formaat; dit bewijst nog niet dat het geldig is.", flush=True)
+          smtp = None
+          phase = "TLS-verbinding"
+          try:
+              smtp = smtplib.SMTP("smtp.gmail.com", 587, timeout=25)
+              smtp.starttls(context=ssl.create_default_context())
+              code, _ = smtp.ehlo()
+              print(f"TLS/EHLO gelukt: SMTP-code {code}.", flush=True)
+              if code != 250:
+                  raise RuntimeError("EHLO niet geaccepteerd")
+              phase = "SMTP-login"
+              code, _ = smtp.login(username, password)
+              print(f"SMTP-login geaccepteerd met SMTP-code {code}. Geen mail verzonden.", flush=True)
+          except smtplib.SMTPAuthenticationError as exc:
+              print(f"SMTP-login geweigerd met SMTP-code {exc.smtp_code}. Geen mail verzonden.", flush=True)
+              raise SystemExit(1)
+          except Exception as exc:
+              print(f"{phase} mislukt: {type(exc).__name__}. Geen mail verzonden.", flush=True)
+              raise SystemExit(1)
+          finally:
+              if smtp is not None:
+                  smtp.close()
+          PY
