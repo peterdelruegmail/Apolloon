@@ -112,7 +112,7 @@ async function run() {
     }
     const html = fs.readFileSync(path.join(__dirname, '../../programmas/handbal-live/score.html'), 'utf8');
     assert.match(html, /id="keep-screen-on" type="checkbox"/);
-    assert.match(html, /src="score-wake-lock.js\?v=1"/);
+    assert.match(html, /src="score-wake-lock\.js\?v=\d+"/);
     console.log('Live Score wake lock tests passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
