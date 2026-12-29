@@ -26,7 +26,7 @@ try {
     if (($_GET['view'] ?? '') === 'ticker') {
         $directory = tickerClubDirectory('HBC Apolloon Spurs');
         $calendar = tickerReadCache($directory . '/calendar-v3.json');
-        $reload = $calendar && time() - $calendar['fetchedAt'] >= 86400;
+        $reload = $calendar && time() - $calendar['fetchedAt'] >= HANDBAL_CALENDAR_TTL;
         $data = tickerResult($_GET['start'] ?? null, $_GET['end'] ?? null, reload: (bool)$reload);
         respond(['html' => viewTicker($data['games']),
             'hasGames' => !empty($data['games']), 'warning' => $data['warning'],
@@ -82,7 +82,7 @@ try {
         $reload = $action === 'apply' && ($_GET['previousClub'] ?? '') !== $club;
         if ($allClub && $action === 'init') {
             $cached = tickerReadCache($directory . '/calendar-v3.json');
-            $reload = $cached && time() - $cached['fetchedAt'] >= 86400;
+            $reload = $cached && time() - $cached['fetchedAt'] >= HANDBAL_CALENDAR_TTL;
         }
         if ($allClub && $menuError !== null) {
             // Do not repeat a failed 20-second menu request within this response.
@@ -93,26 +93,12 @@ try {
         $data = $allClub ? tickerResult($from, $to, $club, $navigation, array_column($menu, 'source'), (bool)$reload) : competitionGames($source);
         $games = viewSelectGames($data['games'], $from, $to, $clubFirst, $club);
         $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
-        $urls = [];
-        // The club ticker has already refreshed today's scores.
-        foreach ($allClub ? [] : $games as $index => $game) {
-            $id = basename($game['id']);
-            if ($game['date'] === $now->format('Y-m-d') && (empty($game['time']) || str_pad($game['time'], 5, '0', STR_PAD_LEFT) <= $now->format('H:i'))
-                && preg_match('/^[1-9][0-9]{0,11}$/D', $id)) {
-                $urls[$index] = 'https://apiv3.clubee.com/scenes/' . $id . '?language=en';
-            }
-        }
-        $failures = 0;
-        foreach (tickerFetchPages($urls, true) as $index => $body) {
-            $match = $body === null ? null : json_decode($body, true);
-            if (!is_array($match) || (string)($match['id'] ?? '') !== basename($games[$index]['id'])
-                || !is_array($match['team1'] ?? null) || !is_array($match['team2'] ?? null)) {
-                $failures++;
-            } elseif (($score = scoreValue($match)) !== null) {
-                $games[$index]['score'] = $score;
-            }
-        }
-        $checkedAt = (new DateTimeImmutable($data['checkedAt']))->setTimezone(new DateTimeZone('Europe/Brussels'))->format('H:i:s');
+        // The club ticker has already refreshed scores since its calendar snapshot.
+        $live = $allClub ? ['checkedAt' => $data['checkedAt'], 'failures' => 0]
+            : refreshCompetitionScores($games, $data['checkedAt'], $now);
+        $actualCheckedAt = $live['checkedAt'];
+        $failures = $live['failures'];
+        $checkedAt = (new DateTimeImmutable($actualCheckedAt))->setTimezone(new DateTimeZone('Europe/Brussels'))->format('H:i:s');
         $status = (count($games) ? count($games) . ' wedstrijden' : 'Geen wedstrijden in deze periode') . ' · opgehaald om ' . $checkedAt;
         if (!empty($data['warning'])) $status .= ' ' . $data['warning'];
         elseif (!empty($data['stale'])) $status .= ' De laatste succesvolle wedstrijdlijst wordt getoond.';

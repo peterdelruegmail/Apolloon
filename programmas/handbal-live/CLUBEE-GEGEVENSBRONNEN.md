@@ -52,6 +52,6 @@ De links **Open scorepagina** en **Open op Clubee** zijn uit de wedstrijdkaarten
 
 ## Onderhoud
 
-De competitie- en clubkalenders gebruiken servercaches; live-scorecontroles vullen de scores aan. De aparte rankingmodule haalt bij iedere aanvraag aan haar PHP-endpoint de Clubee-rankingpagina op. Zie ook [SERVER-WEERGAVE.md](SERVER-WEERGAVE.md) en [ranking/README.md](ranking/README.md).
+De competitie- en clubkalenders en keuzelijsten gebruiken een gedeelde servercache van 12 uur; live-scorecontroles delen de scènes-cache van 15 seconden. De rankingmodule gebruikt een cache van 5 minuten. Zie [SERVERCACHE.md](SERVERCACHE.md) voor verzoekgrenzen en uitvalgedrag. Zie ook [SERVER-WEERGAVE.md](SERVER-WEERGAVE.md) en [ranking/README.md](ranking/README.md).
 
 Wijzigingen aan de Clubee-paginastructuur of ingebedde gegevens kunnen aanpassingen aan onze uitleescode vereisen. Dit overzicht beschrijft wat onze toepassing gebruikt; het is geen volledige Clubee-API-documentatie of garantie over ondersteuning door Clubee.

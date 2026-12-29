@@ -24,9 +24,7 @@ if (!is_string($league) || !isset($config['leagues'][$league])
 $source = 'https://www.clubee.com/handballbelgium/standings-371073v4/leagues/'
     . $config['leagues'][$league] . '/seasons/' . $season;
 try {
-    $groups = rankingGroups(rankingFetch($source));
-    // No standings files or server cache: each request contacts Clubee.
-    rankingRespond(['checked_at' => gmdate('Y-m-d\TH:i:s\Z'), 'source_url' => $source, 'groups' => $groups]);
+    rankingRespond(rankingCached($source) + ['source_url' => $source]);
 } catch (RuntimeException $error) {
-    rankingRespond(['error' => $error->getMessage()], 502);
+    rankingRespond(['error' => $error->getMessage()], $error->getCode() === 503 ? 503 : 502);
 }

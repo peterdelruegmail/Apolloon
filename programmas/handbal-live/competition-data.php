@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/clubee.php';
 require_once __DIR__ . '/ranking-links.php';
 function competitionSource(string $source): string {
+    if (strlen($source) > 2048) throw new RuntimeException('Ongeldige competitielink.', 400);
     $parts = parse_url($source);
     if (!$parts || ($parts['scheme'] ?? '') !== 'https'
         || !in_array($parts['host'] ?? '', ['www.clubee.com', 'clubee.com'], true)
@@ -10,8 +11,8 @@ function competitionSource(string $source): string {
         || !preg_match('~^/handballbelgium/[a-zA-Z0-9_-]+v4(?:/leagues/[0-9]+/seasons/[0-9]+)?/?$~', $parts['path'] ?? '')) {
         throw new RuntimeException('Kies een geldige competitie van Handball Belgium.', 400);
 }
-$source = 'https://' . $parts['host'] . $parts['path'];
-return $source;
+// Collapse both official host spellings and trailing-slash variants into one cache key.
+return 'https://www.clubee.com' . rtrim($parts['path'], '/');
 }
 function cardField(DOMXPath $xpath, DOMNode $node, string $suffix): ?DOMNode {
     return $xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), "_' . $suffix . ' ")]', $node)->item(0);
@@ -34,42 +35,27 @@ function cardLogo(string $card, string $side): ?string {
 
 function competitionGames(string $source): array {
     $source = competitionSource($source);
-    // Cache only successful parsed responses, never empty/error pages.
-    $cacheDir = sys_get_temp_dir() . '/apolloon-handbal-live';
-    $cacheFile = $cacheDir . '/' . hash('sha256', $source) . '.json';
-    $cached = null;
-    if (is_file($cacheFile) && (time() - (int)filemtime($cacheFile)) < 86400) {
-        $cached = json_decode((string)@file_get_contents($cacheFile), true);
-    }
-    $serveCached = static function (string $warning) use ($cached): ?array {
-        if (is_array($cached) && !empty($cached['games'])) {
-            $cached['stale'] = true;
-            $cached['warning'] = $warning;
-            return $cached;
-        }
-        return null;
-    };
     if (!class_exists('DOMDocument')) {
         throw new RuntimeException('De hosting mist PHP DOM/XML. Vraag de hostingbeheerder die in te schakelen.', 503);
     }
     try {
-        $html = fetchClubee($source, true);
-    } catch (RuntimeException $e) {
-        if ($fallback = $serveCached('Clubee is niet bereikbaar; de laatste succesvolle wedstrijdlijst wordt getoond.')) return $fallback;
-        throw $e;
+        $entry = handbalCacheArray('competition', $source, static function () use ($source): array {
+            $html = fetchClubee($source, true);
+            $games = competitionParseGames($html);
+            if (!$games) throw new RuntimeException('Geen herkenbare wedstrijden gevonden. Mogelijk heeft Clubee de HTML-structuur gewijzigd.', 502);
+            usort($games, fn(array $a, array $b): int => strcmp($a['date'], $b['date'])
+                ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
+            return ['games' => $games, 'source' => $source, 'rankingUrl' => competitionRankingFromHtml($html)];
+        });
+        return $entry['value'] + ['checkedAt' => gmdate('Y-m-d\TH:i:s\Z', $entry['fetchedAt'])];
+    } catch (RuntimeException $error) {
+        // Never silently label an expired calendar as current.
+        $fallback = handbalCacheRead('competition', $source, 86400);
+        $value = $fallback ? json_decode($fallback['body'], true) : null;
+        if (!is_array($value) || empty($value['games'])) throw $error;
+        return $value + ['checkedAt' => gmdate('Y-m-d\TH:i:s\Z', $fallback['fetchedAt']), 'stale' => true,
+            'warning' => 'Clubee is niet bereikbaar; de laatste succesvolle wedstrijdlijst wordt getoond.'];
     }
-    $games = competitionParseGames($html);
-    if (!$games) {
-        if ($fallback = $serveCached('Clubee leverde geen herkenbare wedstrijden; de laatste succesvolle wedstrijdlijst wordt getoond.')) return $fallback;
-        throw new RuntimeException('Geen herkenbare wedstrijden gevonden. Mogelijk heeft Clubee de HTML-structuur gewijzigd.', 502);
-    }
-    usort($games, fn(array $a, array $b): int => strcmp($a['date'], $b['date'])
-        ?: strcmp(str_pad($a['time'] ?? '', 5, '0', STR_PAD_LEFT), str_pad($b['time'] ?? '', 5, '0', STR_PAD_LEFT)));
-    $result = ['games' => $games, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'source' => $source, 'rankingUrl' => competitionRankingFromHtml($html)];
-    if ((is_dir($cacheDir) || @mkdir($cacheDir, 0700, true)) && is_writable($cacheDir)) {
-        @file_put_contents($cacheFile, json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX);
-    }
-    return $result;
 }
 
 function competitionParseGames(string $html): array {

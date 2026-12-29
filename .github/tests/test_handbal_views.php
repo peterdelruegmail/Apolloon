@@ -32,6 +32,7 @@ foreach (['http://clubee.com/handballbelgium/testv4', 'https://evil.example/hand
 }
 check(competitionSource('https://www.clubee.com/handballbelgium/testv4?ignored=1#fragment')
     === 'https://www.clubee.com/handballbelgium/testv4', 'Canonical source');
+check(competitionSource('https://clubee.com/handballbelgium/testv4/?x=1') === 'https://www.clubee.com/handballbelgium/testv4', 'Host and slash variants share one cache key');
 
 $fixture = '<ul><li class="x_row"><a href="/handballbelgium/games/123"></a>'
     . '<div class="x_date">24/11/2026</div><div class="x_time">9:30</div>'

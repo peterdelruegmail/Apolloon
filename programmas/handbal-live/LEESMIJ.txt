@@ -76,24 +76,18 @@ De browser onthoudt deze voorkeur. Met het vinkje uit starten geen periodieke
 aanvragen of automatische foutretries; 'Nu verversen' en de weekknoppen blijven
 werken. Een lopende ophaalaanvraag wordt wel voltooid.
 
-Na Toepassen van een andere club worden de reeksen doorzocht, zoals voorheen
-voor Apolloon. Alleen de wedstrijden van de gekozen club worden bijgehouden:
-andere wedstrijden worden tijdens het inlezen meteen weggefilterd. Iedere club
-heeft een eigen kalender- en live-scorecache. Alle reeksen worden binnen dezelfde
-aanvraag verwerkt; de browser toont alleen 'Wedstrijden ophalen. Even geduld.'
-en daarna de volledige lijst. Er zijn geen reekstellers of vervolgaanvragen meer.
-De server verwerkt intern maximaal zes bronpagina's tegelijk en geeft deze
-meteen vrij, zodat niet alle HTML-pagina's in het geheugen blijven staan.
-De weekknoppen gebruiken daarna die clubkalender zonder nieuwe volledige scan.
-'Nu verversen' en automatische updates controleren alleen relevante live scores.
-Ook na 15 minuten wordt geen nieuwe volledige scan gestart. Bij opnieuw openen
-van de pagina kan een kalender ouder dan een dag wel opnieuw worden geladen.
-Zonder bruikbare cache wordt gewacht totdat alle reeksen verwerkt zijn.
-Voor een blijvende private cache kan de hosting
-HANDBAL_LIVE_CACHE_DIR instellen op een schrijfbare map buiten de publieke site.
-De actuele scores worden na het laden alleen voor de relevante wedstrijden
-van vandaag gecontroleerd. De losse scorepagina behoudt haar verversgedrag;
-de Apolloon-ticker ververst de scores elke 60 seconden en vernieuwt de eigen kalender dagelijks.
+Na Toepassen van een andere club wordt de eigen clubkalender geladen.
+Bij een cachemis worden alle reeksen verwerkt, maar de opgehaalde Clubee-pagina's
+worden gedurende 12 uur hergebruikt voor andere clubs. Iedere club bewaart
+alleen de eigen wedstrijden. Competitiekeuzes en de wedstrijdkalender hebben
+een geldigheid van 12 uur; weeknavigatie blijft snel via de laatste volledige
+kalender en een gewone verversing actualiseert een verlopen cache.
+Voor een blijvende private cache kan de hosting HANDBAL_LIVE_CACHE_DIR instellen
+op een schrijfbare map buiten de publieke site. Live scores worden maximaal
+15 seconden gedeeld tussen bezoekers. De competitiepagina controleert scores
+vanaf de datum van de kalendersnapshot, onafhankelijk van het aanvangsuur.
+De losse scorepagina ververst om de 30 seconden, de Apolloon-ticker om de 120
+seconden. Zie SERVERCACHE.md voor de globale Clubee-verzoekgrenzen en limieten.
 De URL onthoudt de gekozen instellingen en wedstrijd en kan worden gedeeld.
 
 APARTE SCOREPAGINA

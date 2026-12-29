@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/competition-data.php';
+require_once __DIR__ . '/competition-menu.php';
 require_once __DIR__ . '/clubs.php';
 require_once __DIR__ . '/ranking-links.php';
 
@@ -57,42 +58,27 @@ function tickerDate(string $value): ?DateTimeImmutable {
     return $date && $date->format('Y-m-d') === $value ? $date : null;
 }
 
-/** Bounded concurrency prevents one connection per division at the same time. */
-function tickerFetchPages(array $urls, bool $api = false): array {
+/** Share source pages between club scans and live match data between all visitors. */
+function tickerFetchPages(array $urls, bool $api = false, ?array &$checkedTimes = null): array {
+    $checkedTimes = []; $result = [];
     if (!$urls) return [];
-    if (!function_exists('curl_multi_init')) throw new RuntimeException('De hosting mist PHP cURL.', 503);
-    $results = [];
-    foreach (array_chunk($urls, 6, true) as $batch) {
-        $multi = curl_multi_init();
-        $handles = [];
-        try {
-            foreach ($batch as $key => $url) {
-                $handle = curl_init($url);
-                curl_setopt_array($handle, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-                    CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 12,
-                    CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
-                    CURLOPT_HTTPHEADER => $api
-                        ? ['Accept: application/json', 'X-Website: handballbelgium', 'Cache-Control: no-cache']
-                        : ['Accept: text/html', 'Cache-Control: no-cache']]);
-                $handles[$key] = $handle;
-                curl_multi_add_handle($multi, $handle);
+    if ($api) $entries = clubeeMatchEntries($urls);
+    else $entries = handbalCacheBatch('calendar-page', $urls,
+        static fn(array $pending): array => clubeeFetchBatch($pending),
+        static function (string $url, string $body): bool {
+            $games = []; $recognised = 0;
+            foreach (clubeePageValues($body) as $node) {
+                // Count complete, recognised matches without retaining other clubs' data.
+                tickerCollectGames($node, $games, $recognised, '');
+                if ($recognised > 0) return true;
             }
-            do {
-                $code = curl_multi_exec($multi, $running);
-                if ($code !== CURLM_OK) throw new RuntimeException('Clubee ophalen is mislukt.', 502);
-                if ($running) curl_multi_select($multi, 0.2);
-            } while ($running);
-            foreach ($handles as $key => $handle) {
-                $body = curl_multi_getcontent($handle);
-                $results[$key] = curl_errno($handle) === 0 && (int)curl_getinfo($handle, CURLINFO_HTTP_CODE) === 200
-                    && is_string($body) ? $body : null;
-            }
-        } finally {
-            foreach ($handles as $handle) { curl_multi_remove_handle($multi, $handle); curl_close($handle); }
-            curl_multi_close($multi);
-        }
+            return false;
+        });
+    foreach ($entries as $key => $entry) {
+        $result[$key] = $entry['body'] ?? null;
+        if ($entry !== null) $checkedTimes[$key] = gmdate('Y-m-d\TH:i:s\Z', $entry['fetchedAt']);
     }
-    return $results;
+    return $result;
 }
 
 function tickerReadCache(string $path): ?array {
@@ -119,8 +105,15 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
         throw new RuntimeException('De hosting kan de tickercache niet aanmaken.', 503);
     }
     $path = $directory . '/calendar-v3.json';
+    // A user-triggered reload may select another club, but may never bypass a fresh server cache.
     $cache = tickerReadCache($path);
-    if ($cache && !empty($cache['rankingLinks']) && !empty($cache['teamLogos']) && ($navigation || !$reload)) return $cache;
+    if ($cache && !empty($cache['rankingLinks']) && !empty($cache['teamLogos'])) {
+        if (time() - $cache['fetchedAt'] < HANDBAL_CALENDAR_TTL) return $cache;
+        if ($navigation) {
+            $cache['warning'] = 'De wedstrijdkalender is ouder dan 12 uur; de volgende vernieuwingsronde controleert opnieuw.';
+            return $cache;
+        }
+    }
     $lock = @fopen($directory . '/calendar.lock', 'c');
     if (!$lock) throw new RuntimeException('De hosting kan de tickercache niet openen.', 503);
     try {
@@ -130,23 +123,26 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
             return $cache;
         }
         $latest = tickerReadCache($path);
-        if ($latest && !empty($latest['rankingLinks']) && !empty($latest['teamLogos']) && !$reload) return $latest;
+        if ($latest && !empty($latest['rankingLinks']) && !empty($latest['teamLogos'])
+            && time() - $latest['fetchedAt'] < HANDBAL_CALENDAR_TTL) return $latest;
         try {
             $sources = [];
             foreach ($knownSources as $source) {
                 if (is_string($source) && preg_match('~^https://www\.clubee\.com/handballbelgium/[a-zA-Z0-9_-]+v4$~D', $source)) $sources[$source] = true;
             }
             if (!$sources) {
-                foreach (clubeePageValues(fetchClubee('https://www.clubee.com/handballbelgium', true)) as $node) {
-                    tickerSources($node, $sources);
-                }
+                foreach (competitionMenu() as $item) $sources[$item['source']] = true;
             }
             if (!$sources) throw new RuntimeException('De competitielijst kon niet worden gelezen.', 502);
             $games = []; $foundClubs = [];
+            $oldestFetchedAt = time();
             $fetch = $fetchPages ?? 'tickerFetchPages';
             // All sources finish within this request, without retaining every HTML response.
             foreach (array_chunk(array_keys($sources), 6) as $batch) {
-                $pages = $fetch($batch);
+                if ($fetchPages === null) {
+                    $pages = tickerFetchPages($batch, false, $sourceTimes);
+                    foreach ($sourceTimes as $time) $oldestFetchedAt = min($oldestFetchedAt, (int)strtotime($time));
+                } else $pages = $fetch($batch);
                 foreach ($batch as $index => $source) {
                     $body = $pages[$index] ?? null;
                     if (!is_string($body)) throw new RuntimeException('Niet alle Clubee-reeksen konden worden opgehaald.', 502);
@@ -159,7 +155,7 @@ function tickerCalendar(bool $navigation = false, array $knownSources = [], ?cal
             }
             $games = array_values($games);
             usort($games, fn($a, $b) => strcmp($a['date'] . $a['time'] . $a['id'], $b['date'] . $b['time'] . $b['id']));
-            $result = ['rankingLinks' => true, 'teamLogos' => true, 'club' => $club, 'games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+            $result = ['rankingLinks' => true, 'teamLogos' => true, 'club' => $club, 'games' => $games, 'fetchedAt' => $oldestFetchedAt, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z', $oldestFetchedAt)];
             tickerWriteCalendar($path, $result);
             $clubs = array_values(array_unique(array_merge(clubDirectory(), array_keys($foundClubs))));
             @file_put_contents(clubDataDirectory() . '/clubs-v1.json', json_encode($clubs, JSON_UNESCAPED_UNICODE), LOCK_EX);
@@ -178,6 +174,38 @@ function tickerWriteCalendar(string $path, array $value): void {
     }
 }
 
+/** Refresh all potentially changed scores since the calendar snapshot, not by scheduled kickoff. */
+function needsLiveScore(array $game, string $calendarCheckedAt, DateTimeImmutable $today): bool {
+    if (!empty($game['cancelled']) || !is_string($game['date'] ?? null)) return false;
+    $date = $today->format('Y-m-d');
+    $calendarDate = (new DateTimeImmutable($calendarCheckedAt))->setTimezone($today->getTimezone())->format('Y-m-d');
+    return $game['date'] >= $calendarDate && $game['date'] <= $date;
+}
+
+/** Refresh competition cards and the compatible JSON API using the same score cache. */
+function refreshCompetitionScores(array &$games, string $calendarCheckedAt, DateTimeImmutable $today, ?callable $fetch = null): array {
+    $urls = []; $checkedAt = $calendarCheckedAt; $failures = 0;
+    foreach ($games as $index => $game) {
+        $id = basename($game['id']);
+        if (needsLiveScore($game, $calendarCheckedAt, $today) && preg_match('/^[1-9][0-9]{0,11}$/D', $id)) {
+            $urls[$index] = 'https://apiv3.clubee.com/scenes/' . $id . '?language=en';
+        }
+    }
+    $load = $fetch ?? 'tickerFetchPages';
+    foreach ($load($urls, true, $checkedTimes) as $index => $body) {
+        $match = $body === null ? null : json_decode($body, true);
+        $candidate = $games[$index]; $candidate['id'] = basename($candidate['id']);
+        if (!tickerUpdateGame($candidate, is_array($match) ? $match : null)) {
+            $failures++; $games[$index]['notUpdated'] = true;
+        } else {
+            $checkedAt = max($checkedAt, $checkedTimes[$index]);
+            $games[$index]['score'] = $candidate['score'];
+            $games[$index]['cancelled'] = $candidate['cancelled'];
+        }
+    }
+    return ['checkedAt' => $checkedAt, 'failures' => $failures];
+}
+
 /** An incomplete live update must not erase a previously known result. */
 function tickerUpdateGame(array &$game, ?array $match): bool {
     if ($match === null || (string)($match['id'] ?? '') !== $game['id']
@@ -185,7 +213,7 @@ function tickerUpdateGame(array &$game, ?array $match): bool {
     $score = scoreValue($match);
     $cancelled = !empty($match['cancelled']);
     if (!$cancelled && $score === null && (($game['score'] ?? null) !== null
-        || ($match['score1'] ?? null) !== null || ($match['score2'] ?? null) !== null)) return false;
+        || !in_array($match['score1'] ?? null, [null, ''], true) || !in_array($match['score2'] ?? null, [null, ''], true))) return false;
     $game['score'] = $score;
     $game['cancelled'] = $cancelled;
     return true;
@@ -199,7 +227,9 @@ function tickerSaveLiveGames(string $path, array $updates): bool {
         if (!flock($file, LOCK_EX)) return false;
         $previous = json_decode((string)stream_get_contents($file), true);
         $games = is_array($previous['games'] ?? null) ? $previous['games'] : [];
-        foreach ($updates as $id => $game) $games[$id] = $game;
+        foreach ($updates as $id => $game) {
+            if (!isset($games[$id]) || ($game['checkedAt'] ?? '') >= ($games[$id]['checkedAt'] ?? '')) $games[$id] = $game;
+        }
         $games = array_filter($games, static fn($game) => is_array($game)
             && strtotime($game['checkedAt'] ?? '') >= time() - 86400);
         $json = json_encode(['games' => $games, 'fetchedAt' => time(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')]);
@@ -238,26 +268,28 @@ function tickerResult(?string $start = null, ?string $end = null, string $club =
     unset($game);
     $urls = [];
     foreach ($games as $index => $game) {
-        if (!$navigation && !$game['cancelled'] && $game['date'] === $today->format('Y-m-d')) {
+        if (!$navigation && needsLiveScore($game, $calendar['checkedAt'], $today)) {
             $urls[$index] = 'https://apiv3.clubee.com/scenes/' . $game['id'] . '?language=en';
         }
     }
     $failures = 0;
     $updates = [];
-    foreach (tickerFetchPages($urls, true) as $index => $body) {
+    foreach (tickerFetchPages($urls, true, $checkedTimes) as $index => $body) {
         $match = $body === null ? null : json_decode($body, true);
         if (!tickerUpdateGame($games[$index], is_array($match) ? $match : null)) {
             $failures++;
             $games[$index]['notUpdated'] = true;
         } else {
+            $checked = $checkedTimes[$index];
+            $knownCheckedAt = max($knownCheckedAt, $checked);
             $updates[$games[$index]['id']] = ['date' => $games[$index]['date'], 'score' => $games[$index]['score'],
-                'cancelled' => $games[$index]['cancelled'], 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+                'cancelled' => $games[$index]['cancelled'], 'checkedAt' => $checked];
         }
     }
     $warning = $calendar['warning'] ?? '';
     if ($updates && !tickerSaveLiveGames($livePath, $updates)) $warning .= ($warning ? ' ' : '') . 'De laatste live scores konden niet worden bewaard voor weeknavigatie.';
     if ($failures) $warning .= ($warning ? ' ' : '') . $failures . ' scorecontrole(s) mislukt; zie niet bijgewerkt.';
     return ['games' => $games, 'start' => $start, 'end' => $end,
-        'calendarCheckedAt' => $calendar['checkedAt'], 'checkedAt' => $navigation ? $knownCheckedAt : gmdate('Y-m-d\TH:i:s\Z'),
+        'calendarCheckedAt' => $calendar['checkedAt'], 'checkedAt' => $knownCheckedAt,
         'warning' => $warning, 'stale' => isset($calendar['warning'])];
 }

@@ -6,7 +6,8 @@ header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/competition-menu.php';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') respond(['error' => 'Deze actie wordt niet ondersteund.'], 405);
 try {
-    respond(['competitions' => competitionMenu(), 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z')]);
+    $competitions = competitionMenu($checkedAt);
+    respond(['competitions' => $competitions, 'checkedAt' => $checkedAt]);
 } catch (RuntimeException $error) {
     respond(['error' => $error->getMessage()], in_array($error->getCode(), [502, 503], true) ? $error->getCode() : 502);
 }

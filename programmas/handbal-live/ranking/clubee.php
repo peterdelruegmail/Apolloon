@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../clubee.php';
 
 /** Read a balanced JSON array without treating brackets inside strings as syntax. */
 function rankingArrayEnd(string $text, int $start): ?int {
@@ -84,28 +85,18 @@ function rankingGroups(string $html): array {
 }
 
 function rankingFetch(string $url): string {
-    if (!function_exists('curl_init')) throw new RuntimeException('PHP cURL ontbreekt op deze hosting.');
-    $curl = curl_init($url);
-    $body = '';
-    curl_setopt_array($curl, [
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 8,
-        CURLOPT_TIMEOUT => 20,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; ApolloonRanking/1.0)',
-        CURLOPT_HTTPHEADER => ['Accept: text/html', 'Cache-Control: no-cache', 'Pragma: no-cache'],
-        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-            if (strlen($body) + strlen($chunk) > 8000000) return 0;
-            $body .= $chunk;
-            return strlen($chunk);
-        },
-    ]);
-    $ok = curl_exec($curl);
-    $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
-    if ($ok === false || $status !== 200) {
-        throw new RuntimeException('Clubee is momenteel niet bereikbaar' . ($status ? ' (HTTP ' . $status . ')' : '') . '. Probeer opnieuw.');
-    }
+    $body = clubeeFetchBatch([$url], false, $statuses, 'Mozilla/5.0 (compatible; ApolloonRanking/1.0)')[0];
+    if ($body === null) throw new RuntimeException('Clubee is momenteel niet bereikbaar. Probeer opnieuw.', ($statuses[0] ?? 0) === 503 ? 503 : 502);
     return $body;
+}
+function rankingCached(string $source): array {
+    try {
+        $entry = handbalCacheArray('ranking', $source, static fn(): array => rankingGroups(rankingFetch($source)));
+        return ['groups' => $entry['value'], 'checked_at' => gmdate('Y-m-d\TH:i:s\Z', $entry['fetchedAt'])];
+    } catch (RuntimeException $error) {
+        $fallback = handbalCacheRead('ranking', $source, 86400);
+        if (!$fallback || !is_array($groups = json_decode($fallback['body'], true)) || !$groups) throw $error;
+        return ['groups' => $groups, 'checked_at' => gmdate('Y-m-d\TH:i:s\Z', $fallback['fetchedAt']),
+            'warning' => 'Clubee is niet bereikbaar; de laatst beschikbare rangschikking wordt getoond.'];
+    }
 }
