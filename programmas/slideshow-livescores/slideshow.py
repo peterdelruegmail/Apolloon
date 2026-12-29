@@ -8,6 +8,7 @@ import json
 from date_controls import DateField, week_dates, shift_dates
 import ctypes
 import random
+import os
 import sys
 import time
 from pathlib import Path
@@ -18,6 +19,9 @@ from PIL import Image, ImageOps, ImageTk
 BASE = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resolve().parent
 CONFIG = BASE / 'settings.ini'
 EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
+SLIDE_FORMATS = ('JPEG', 'PNG', 'BMP', 'WEBP')
+MAX_SLIDE_PIXELS = 40_000_000  # Ook 8K-afbeeldingen blijven mogelijk.
+MAX_SLIDE_BYTES = 128 * 1024 * 1024
 DEFAULTS = {
     'LiveScores': {'Enabled': 'true', 'Source': '', 'Division': '', 'Club': livescores.DEFAULT_CLUB,
                    'Start': '', 'End': '',
@@ -29,6 +33,17 @@ DEFAULTS = {
                'Height': '60', 'FontSize': '32', 'Speed': '90', 'GapPixels': '30',
                'TextColor': '#FFFFFF', 'BackgroundColor': '#101820'},
 }
+
+
+def load_slide_image(path):
+    """Decode only supported formats and reject oversized inputs before conversion."""
+    with Path(path).open('rb') as handle:
+        if os.fstat(handle.fileno()).st_size > MAX_SLIDE_BYTES:
+            raise ValueError('Afbeeldingsbestand te groot.')
+        with Image.open(handle, formats=SLIDE_FORMATS) as source:
+            if source.width * source.height > MAX_SLIDE_PIXELS:
+                raise ValueError('Afbeelding heeft te veel pixels.')
+            return ImageOps.exif_transpose(source).convert('RGB')
 
 
 def read_config():
@@ -684,8 +699,7 @@ class Slideshow:
             self.layout()
             return
         try:
-            with Image.open(self.current) as src:
-                image = ImageOps.exif_transpose(src).convert('RGB')
+            image = load_slide_image(self.current)
             if self.fit_between_tickers:
                 image = ImageOps.contain(image, (w, h), Image.Resampling.LANCZOS)
             elif self.fit == 'cover':
@@ -695,7 +709,7 @@ class Slideshow:
             self.photo = ImageTk.PhotoImage(image)
             self.canvas.itemconfigure(self.image_item, image=self.photo)
             self.canvas.itemconfigure(self.status_item, text='')
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
             self.canvas.itemconfigure(self.image_item, image='')
             self.canvas.itemconfigure(self.status_item, text=f'Afbeelding niet leesbaar: {self.current.name}')
             print(f'{self.current}: {exc}', file=sys.stderr)
@@ -745,6 +759,25 @@ class Slideshow:
         self.window.after(30, self.tick)
 
 
+def build_check():
+    """Exercise packaged PIL, Tcl/Tk and truststore without reading the user's config."""
+    root = tk.Tk()
+    try:
+        root.withdraw()
+        photo = ImageTk.PhotoImage(Image.new('RGB', (8, 8), 'white'), master=root)
+        if (photo.width(), photo.height()) != (8, 8):
+            raise RuntimeError('Pillow/Tk-controle mislukt.')
+        livescores.truststore.SSLContext(livescores.ssl.PROTOCOL_TLS_CLIENT)
+    finally:
+        root.destroy()
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--build-check']:
+        try:
+            build_check()
+        except Exception:
+            sys.exit(1)
+        sys.exit(0)
     enable_dpi_awareness()
     Settings().root.mainloop()

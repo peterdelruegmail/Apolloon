@@ -55,7 +55,7 @@ Zie ook `LEESMIJ.txt` voor de uitgebreide bediening. De aanvullende clubkeuze st
 ## Zelf een Windows-exe bouwen
 
 ```powershell
-py -m pip install pyinstaller
+py -m pip install -r requirements.txt -r build-requirements.txt
 py -m PyInstaller --onefile --windowed --name Slideshow-livescores slideshow.py
 ```
 
@@ -98,3 +98,27 @@ De logohoogte volgt de gemeten hoogte van het lettertype, inclusief Windows-scha
 Bij een andere lettergrootte worden de logo’s opnieuw geschaald met behoud van hun beeldverhouding.
 Uitgeschakeld worden de logobestanden niet opgehaald. De onderste tekstticker en het ingestelde verversingsinterval
 blijven ongewijzigd. Bewaar bij een update je eigen `settings.ini` en afbeeldingen.
+
+## Windows-build in GitHub Actions
+
+De workflow **Build Slideshow Windows** draait op een Windows-runner en test de
+broncode, controleert de bibliotheken en bouwt de executable met PyInstaller.
+Daarna test hij de verpakte executable zelf zonder een internetverbinding of
+persoonlijke instellingen te gebruiken. De ZIP bevat alleen de executable en
+de voorbeeldbestanden `settings.ini`, `competitions.json` en `LEESMIJ.txt`.
+
+Bij relevante pushes en pull requests ontstaat een downloadbaar testpakket
+onder Actions. Voor een release verhoog je `VERSION` (een geheel getal), werk
+je `RELEASE-NOTES.md`, de downloadlinks en `LEESMIJ.txt` bij. Publiceer bewust:
+
+- Handmatig via Run workflow op `main`, met `publish_release` aangevinkt.
+- Voor een geteste taakbranch: `codex/slideshow-release-vN` waarbij de
+  publicatiecommit exact als boodschap `Release slideshow-vN` heeft. De
+  workflow controleert dat `N` gelijk is aan `VERSION`, bouwt en test eerst,
+  en maakt alleen een nieuwe release aan als die tag nog niet bestaat.
+
+Een gewone build of pull request schrijft geen releases. De publicatiejob
+gebruikt de bestanden uit dezelfde geslaagde build en verifieert de inhoud,
+versie, broncommit en SHA-256-controlesommen. De uitvoerbare versie en ZIP
+worden samen gepubliceerd met de tag `slideshow-vN`. Er zijn geen aparte
+GitHub-tokens, Gmail- of FTP-geheimen nodig.

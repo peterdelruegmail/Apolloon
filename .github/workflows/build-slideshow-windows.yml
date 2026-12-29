@@ -1,0 +1,165 @@
+name: Build Slideshow Windows
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - 'programmas/slideshow-livescores/**'
+      - '.github/workflows/build-slideshow-windows.yml'
+      - '.github/tests/team-name-cases.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'programmas/slideshow-livescores/**'
+      - '.github/workflows/build-slideshow-windows.yml'
+      - '.github/tests/team-name-cases.json'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publiceer een nieuwe release van de versie in VERSION (alleen vanaf main)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test en bouw Windows-slideshow
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact_name: ${{ steps.version.outputs.artifact_name }}
+      source_sha: ${{ github.sha }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: programmas/slideshow-livescores
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Lees versienummer
+        id: version
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -cnotmatch '^[1-9][0-9]*$') { throw 'Ongeldige VERSION' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "artifact_name=Slideshow-livescores-v$version-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13.15'
+      - name: Installeer gepinde programma- en bouwbibliotheken
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install --disable-pip-version-check -r requirements.txt -r build-requirements.txt
+          python -m pip check
+          python -c "import PIL, PyInstaller; print('Pillow:', PIL.__version__, 'PyInstaller:', PyInstaller.__version__)"
+      - name: Test alle slideshowtests
+        run: python -m unittest discover -s . -p 'test_*.py' -v
+      - name: Bouw Windows-exe
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Slideshow-livescores slideshow.py
+      - name: Rooktest van de verpakte executable
+        run: |
+          $exe = (Resolve-Path dist/Slideshow-livescores.exe).Path
+          $process = Start-Process -FilePath $exe -ArgumentList '--build-check' -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            taskkill /PID $process.Id /T /F | Out-Null
+            throw 'De verpakte executable reageerde niet binnen 60 seconden.'
+          }
+          if ($process.ExitCode -ne 0) { throw "Rooktest mislukt: $($process.ExitCode)" }
+          'Verpakte executable: Pillow, Tk en truststore werken.'
+      - name: Maak en controleer distributiepakket
+        env:
+          SLIDESHOW_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          @'
+          import configparser, hashlib, os, shutil, zipfile
+          from pathlib import Path
+          version = os.environ['SLIDESHOW_VERSION']
+          release = Path('dist/release')
+          release.mkdir()
+          exe = Path('dist/Slideshow-livescores.exe')
+          with exe.open('rb') as binary:
+              if binary.read(2) != b'MZ':
+                  raise SystemExit('Geen Windows-executable')
+          config = configparser.ConfigParser(interpolation=None)
+          config.read('settings.ini', encoding='utf-8-sig')
+          if config.get('Slideshow', 'imagefolder') != 'Images' or config.get('Slideshow', 'monitor'):
+              raise SystemExit('Voorbeeldinstellingen bevatten een afwijkende map of monitor')
+          shutil.copyfile(exe, release / exe.name)
+          zip_path = release / f'Slideshow-livescores-v{version}.zip'
+          with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+              for item in (exe, Path('settings.ini'), Path('competitions.json'), Path('LEESMIJ.txt')):
+                  z.write(item, item.name)
+          with zipfile.ZipFile(zip_path) as z:
+              if z.testzip() is not None or z.read(exe.name) != exe.read_bytes():
+                  raise SystemExit('ZIP beschadigd of executable wijkt af')
+          (release / 'SOURCE-COMMIT').write_text(os.environ['GITHUB_SHA'] + '\n', encoding='ascii')
+          (release / 'VERSION').write_text(version + '\n', encoding='ascii')
+          shutil.copyfile('RELEASE-NOTES.md', release / 'RELEASE-NOTES.md')
+          names = [exe.name, zip_path.name, 'SOURCE-COMMIT', 'VERSION', 'RELEASE-NOTES.md']
+          (release / 'SHA256SUMS').write_text(''.join(f'{hashlib.sha256((release / n).read_bytes()).hexdigest()}  {n}\n' for n in names), encoding='ascii', newline='\n')
+          print(f'ZIP en EXE gecontroleerd; broncommit {os.environ["GITHUB_SHA"]}.')
+          '@ | python -
+      - name: Bewaar geteste bestanden
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.version.outputs.artifact_name }}
+          path: programmas/slideshow-livescores/dist/release/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publiceer expliciet aangevraagde release
+    needs: build
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/codex/slideshow-release-v') && startsWith(github.event.head_commit.message, 'Release slideshow-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: slideshow-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+      BUILD_SHA: ${{ needs.build.outputs.source_sha }}
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+    steps:
+      - name: Download bestanden uit dezelfde build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: release
+      - name: Verifieer versie, broncommit, bronbestanden en checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[1-9][0-9]*$ ]] || exit 1
+          TAG="slideshow-v$VERSION"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/heads/codex/slideshow-release-v$VERSION" && "$COMMIT_MESSAGE" == "Release $TAG" ]] || { echo 'Branch, commitboodschap of versie wijkt af.'; exit 1; }
+          else
+            [[ "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          fi
+          [[ "$BUILD_SHA" == "$GITHUB_SHA" && "$(cat release/SOURCE-COMMIT | tr -d '\r\n')" == "$GITHUB_SHA" && "$(cat release/VERSION | tr -d '\r\n')" == "$VERSION" ]] || exit 1
+          (cd release; sha256sum --strict -c SHA256SUMS)
+          unzip -t "release/Slideshow-livescores-v$VERSION.zip"
+          unzip -p "release/Slideshow-livescores-v$VERSION.zip" Slideshow-livescores.exe | cmp - release/Slideshow-livescores.exe
+          [[ "$(head -c 2 release/Slideshow-livescores.exe)" == MZ ]] || exit 1
+          # Een bestaande tag (ook zonder release) mag nooit worden overschreven.
+          tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG")
+          [[ -z "$tags" ]] || { echo "Tag $TAG bestaat al; kies een nieuwe versie."; exit 1; }
+          git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" 'refs/tags/slideshow-v*' | python3 -c 'import re,sys; versions=[int(x) for x in re.findall(r"refs/tags/slideshow-v([0-9]+)(?:\^\{\})?\s*$",sys.stdin.read(),re.M)]; v=int(sys.argv[1]); sys.exit(0 if not versions or v==max(versions)+1 else "Kies de eerstvolgende releaseversie.")' "$VERSION"
+      - name: Publiceer EXE en ZIP op exacte geteste commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="slideshow-v$VERSION"
+          printf '\n\n**Geautomatiseerde controles:** Windows-regressietests, pip check, build, rooktest van de executable en verificatie van ZIP en SHA-256 geslaagd.\n\nBroncode: `%s`.\n' "$GITHUB_SHA" >> release/RELEASE-NOTES.md
+          gh release create "$TAG" release/Slideshow-livescores.exe "release/Slideshow-livescores-v$VERSION.zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Slideshow v$VERSION" --notes-file release/RELEASE-NOTES.md --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets,tagName,targetCommitish
