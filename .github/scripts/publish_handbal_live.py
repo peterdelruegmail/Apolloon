@@ -118,6 +118,18 @@ def connect():
     return client
 
 
+def publication_order(paths):
+    # Upload compatible PHP helpers before their consumers; assets before HTML.
+    helpers = {name: index for index, name in enumerate((
+        "server-cache.php", "clubee.php", "competition-menu.php", "competition-data.php",
+        "club-ticker-data.php", "ranking/clubee.php",
+    ))}
+    def key(path):
+        relative = path[len(PREFIX):]
+        return (path.endswith(".html"), helpers.get(relative, len(helpers)), path)
+    return sorted(paths, key=key)
+
+
 def upload(client, paths, run_id):
     for path in paths:
         remote = path[len(PREFIX):]
@@ -149,7 +161,7 @@ def main():
             assets.validate_versions(client, paths, pages)
             # Upload assets before HTML so a new page never references an
             # asset that has not been uploaded yet.
-            ordered = sorted(paths, key=lambda path: (path.endswith(".html"), path))
+            ordered = publication_order(paths)
             upload(client, ordered, os.environ.get("GITHUB_RUN_ID", "local"))
     else:
         print("Geen gewijzigde websitebestanden om te publiceren.")

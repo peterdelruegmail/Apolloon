@@ -55,8 +55,8 @@ try {
     verify(file_get_contents($path) === $before && !is_file($stagePath), 'Navigation does not rebuild or overwrite the calendar');
     // Leftover files from an older deployment cannot trigger another scan or expose partial data.
     tickerWriteCalendar($stagePath, ['games' => [], 'fetchedAt' => time(), 'checkedAt' => gmdate('c')]);
-    $polled = tickerCalendar(false, [], $neverFetch);
-    verify(count($polled['games']) === 9, 'Periodic score refresh ignores legacy progress files');
+    $polled = tickerCalendar(false, $sources, $neverFetch);
+    verify(count($polled['games']) === 9 && isset($polled['warning']), 'Expired calendar refresh failure uses the last complete calendar with a warning and ignores legacy progress files');
     $result = tickerResult('2026-11-23', '2026-11-29', 'HBC Apolloon Spurs', true);
     verify(count($result['games']) === 9, 'Week navigation filters cached club games');
     verify($result['checkedAt'] === $complete['checkedAt'], 'Cached calendar time is reported honestly');
@@ -83,7 +83,12 @@ try {
     verify(!empty($migrated['rankingLinks']) && $batches === [6, 3], 'Legacy calendars are upgraded once, including week navigation');
     $batches = [];
     $renewed = tickerCalendar(false, $sources, $fetch, 'HBC Apolloon Spurs', true);
-    verify(count($renewed['games']) === 9 && $batches === [6, 3], 'A new club selection reloads all sources within one request');
+    verify(count($renewed['games']) === 9 && $batches === [], 'Manual reload or club selection cannot bypass a fresh 12-hour calendar');
+    $expired = $renewed; $expired['fetchedAt'] = time() - HANDBAL_CALENDAR_TTL;
+    tickerWriteCalendar($path, $expired);
+    $batches = [];
+    $renewed = tickerCalendar(false, $sources, $fetch, 'HBC Apolloon Spurs');
+    verify($batches === [6, 3] && $renewed['fetchedAt'] > $expired['fetchedAt'], 'Periodic refresh renews the calendar after twelve hours');
 
     unlink($path);
     $lock = fopen($directory . '/calendar.lock', 'c');

@@ -118,7 +118,7 @@
           updatedEl.textContent = "Opgehaald bij Clubee: " + d.toLocaleString("nl-BE");
         }
 
-        let html = "";
+        let html = payload.warning ? '<div class="status error">' + escapeHtml(payload.warning) + "</div>" : "";
         for (const group of groups) {
           if (!group.standings || group.standings.length === 0) continue;
           if (group.name) {

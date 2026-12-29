@@ -46,6 +46,14 @@ class AssetTests(unittest.TestCase):
         guard.validate_versions(self.client, [str(self.root / f) for f in files],
                                 guard.local_pages(self.root), self.root)
 
+    def test_shared_php_helpers_publish_before_dependents(self):
+        names = ["view.php", "score.html", "club-ticker-data.php", "ranking/api.php", "ranking/clubee.php",
+                 "competition-data.php", "competition-menu.php", "clubee.php", "server-cache.php", "ticker.js"]
+        ordered = [p.removeprefix(publish.PREFIX) for p in publish.publication_order([publish.PREFIX + n for n in names])]
+        self.assertEqual(ordered[:6], ["server-cache.php", "clubee.php", "competition-menu.php", "competition-data.php",
+                                      "club-ticker-data.php", "ranking/clubee.php"])
+        self.assertEqual(ordered[-1], "score.html")
+
     def test_all_shared_refs_must_change(self):
         self.check("index.html", "ranking/standings.html", "shared.js")
         self.put("ranking/standings.html", '<script src="../shared.js?v=1"></script>')
