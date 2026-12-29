@@ -254,7 +254,7 @@ def fetch_logo(url):
         raw = response.read(512_001)
     if len(raw) > 512_000:
         raise ValueError('Logo te groot.')
-    with Image.open(io.BytesIO(raw)) as original:
+    with Image.open(io.BytesIO(raw), formats=('JPEG', 'PNG', 'BMP', 'WEBP', 'GIF')) as original:
         if original.width * original.height > 4_000_000:
             raise ValueError('Logo te groot.')
         # Keep enough detail for larger ticker fonts; final sizing happens

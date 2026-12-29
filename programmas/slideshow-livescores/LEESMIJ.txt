@@ -1,3 +1,9 @@
+VERSIE 17 - BEVEILIGINGSUPDATE
+Pillow 13.0.0 vervangt Pillow 12.3.0. De uitvoerbare versie bevat de nieuwe bibliotheek.
+De slides blijven JPEG, PNG, BMP en WebP; maximaal 128 MiB en 40 miljoen pixels.
+Een te grote of onleesbare afbeelding wordt gemeld; de slideshow blijft draaien.
+Vervang alleen de executable. Bewaar settings.ini, competitions.json en afbeeldingen.
+
 VERSIE 16 - WEEKNAVIGATIE OP EEN RIJ
 Vorige week, Deze week en Volgende week staan naast elkaar op een rij,
 met gelijke breedtes. De werking van de knoppen blijft hetzelfde.
