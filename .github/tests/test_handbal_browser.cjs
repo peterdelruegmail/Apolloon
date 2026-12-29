@@ -86,7 +86,7 @@ async function run() {
  vm.runInContext(fs.readFileSync(path.join(root, "ticker.js"), "utf8"), tickerContext);
  await new Promise(resolve => setImmediate(resolve));
  assert(requested.includes("view=ticker") && requested.includes("start=2026-01-01"));
- assert.equal(tickerDelay, 60000, "Ticker refreshes every 60 seconds");
+ assert.equal(tickerDelay, 120000, "Ticker refreshes every 120 seconds");
  frame(1000); frame(2000);
  assert.equal(offsets["--ticker-offset"], undefined, "Empty ticker does not scroll");
  tickerPayload = {...tickerPayload, html: '<span class="match">Apolloon 12 - 10</span>', hasGames: true};
@@ -104,7 +104,7 @@ async function run() {
  assert.equal(offsets["--ticker-offset"], pausedOffset, "Paused ticker stays still");
  tickerAvailable = false;
  await tickerTimer();
- assert.equal(tickerDelay, 60000, "Ticker error retries also wait 60 seconds");
+ assert.equal(tickerDelay, 120000, "Ticker error retries also wait 120 seconds");
  console.log("All browser regression checks passed.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

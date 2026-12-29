@@ -75,7 +75,7 @@ assert(node("#status").textContent.includes("opmaak"), "Missing stylesheet expla
 assert.equal(fixture.teams[0], "Apolloon (M)", "Raw names used for matching remain unchanged");
 for (const file of ["score.html", "ranking/standings.html", "wedstrijdblad.html"]) {
  const html = fs.readFileSync(path.join(root, file), "utf8");
- assert(html.includes("team-names.js?v=2"), file + " loads the shared helper");
+ assert.match(html, /src="(?:\.\.\/)?team-names\.js\?v=\d+"/, file + " loads the versioned shared helper");
  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
   if (!/\bsrc=/.test(match[1])) new vm.Script(match[2], {filename: file});
  }

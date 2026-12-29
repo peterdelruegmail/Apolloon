@@ -1,0 +1,112 @@
+name: Apolloon CI
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-tests:
+    name: Python-, PHP- en JavaScript-controles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Installeer PHP 8.3 en benodigde extensies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends php8.3-cli php8.3-xml php8.3-curl php8.3-mbstring
+          # Gebruik dezelfde PHP-versie voor alle controles, ook de publicatievalidator.
+          mkdir -p "$RUNNER_TEMP/ci-bin"
+          ln -s "$(command -v php8.3)" "$RUNNER_TEMP/ci-bin/php"
+          echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
+      - name: Controleer versies van de testomgeving
+        run: |
+          python3 --version
+          php --version
+          node --version
+      - name: Python-tests voor wedstrijdcontrole, publicatie en caching
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: PHP-regressietests
+        run: |
+          for test in .github/tests/test_*.php; do
+            echo "--- $test ---"
+            php "$test"
+          done
+      - name: JavaScript-regressietests
+        run: |
+          for test in .github/tests/test_*.cjs; do
+            echo "--- $test ---"
+            node "$test"
+          done
+      - name: Broncode, verwijzingen en JavaScript/CSS-versies controleren
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=''
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            base="$PR_BASE"
+            [[ -n "$base" ]] || exit 1
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            base="$BEFORE"
+            [[ -n "$base" && ! "$base" =~ ^0+$ ]] || exit 1
+          elif [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            base=$(git merge-base HEAD origin/main)
+          fi
+          args=()
+          if [[ -n "$base" ]]; then args=(--base "$base"); fi
+          python3 .github/scripts/check_ci_sources.py "${args[@]}"
+          python3 -m compileall -q .github/scripts
+
+  windows-tests:
+    name: Windows-slideshow regressietests
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: programmas/slideshow-livescores
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13.15'
+      - name: Installeer runtime-bibliotheken
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Controleer bibliotheken
+        run: python -m pip check
+      - name: Test de slideshow
+        run: python -m unittest discover -s . -p 'test_*.py' -v
+
+  all-tests:
+    # Gebruik uitsluitend deze stabiele, ongefilterde check voor Protect main.
+    name: Apolloon CI - alle tests geslaagd
+    needs: [web-tests, windows-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Vereis succesvolle resultaten van alle onderdelen
+        env:
+          WEB: ${{ needs.web-tests.result }}
+          WINDOWS: ${{ needs.windows-tests.result }}
+        shell: bash
+        run: |
+          echo "Web en Python: $WEB; Windows: $WINDOWS"
+          [[ "$WEB" == success && "$WINDOWS" == success ]]
