@@ -1,0 +1,91 @@
+name: PHP Security Scan
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - '**/*.php'
+      - '.github/workflows/php-security-scan.yml'
+  pull_request:
+    branches: [main]
+  schedule:
+    # Maandag om 03:23 UTC; onafhankelijk van FastCron.
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  php-tests:
+    name: PHP-syntax en regressietests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Installeer PHP 8.3 met benodigde extensies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends php8.3-cli php8.3-xml php8.3-curl php8.3-mbstring
+          php8.3 --version
+      - name: Controleer syntax van alle PHP-bestanden
+        run: git ls-files -z '*.php' | xargs -0 -r -n1 php8.3 -l
+      - name: Voer bestaande PHP-regressietests uit
+        run: |
+          for test in .github/tests/test_*.php; do
+            echo "--- $test ---"
+            php8.3 "$test"
+          done
+
+  semgrep:
+    name: PHP-beveiligingsscan met Semgrep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Installeer Semgrep Community Edition
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --disable-pip-version-check 'semgrep==1.190.0'
+      - name: Analyseer PHP-broncode
+        run: |
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan \
+            --config p/php --metrics=off --disable-version-check --strict \
+            --include='*.php' --sarif --output "$RUNNER_TEMP/php-semgrep.sarif" \
+            --json-output "$RUNNER_TEMP/php-semgrep.json" programmas
+      - name: Controleer dat alle PHP-programmabestanden gescand zijn
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          report = json.loads((Path(os.environ['RUNNER_TEMP']) / 'php-semgrep.json').read_text())
+          tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', 'programmas'])
+          expected = {os.fsdecode(p) for p in tracked.split(b'\0') if p.endswith(b'.php')}
+          scanned = set(report['paths']['scanned'])
+          missing = sorted(expected - scanned)
+          print(f'PHP-bestanden gescand: {len(expected & scanned)}/{len(expected)}')
+          print(f'Beveiligingsmeldingen: {len(report["results"])}')
+          if not expected or missing or report['errors']:
+              raise SystemExit(f'Onvolledige scan. Ontbrekend: {missing}; scanproblemen: {len(report["errors"])}')
+          PY
+      - name: Publiceer beveiligingsmeldingen in Code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: ${{ runner.temp }}/php-semgrep.sarif
+          category: semgrep-php
