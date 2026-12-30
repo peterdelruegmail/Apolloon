@@ -160,11 +160,22 @@ class Settings:
         panel_id = scroll.create_window((0, 0), window=panel, anchor='nw')
         panel.bind('<Configure>', lambda e: scroll.configure(scrollregion=scroll.bbox('all')))
         scroll.bind('<Configure>', lambda e: scroll.itemconfigure(panel_id, width=e.width))
-        self.root.bind('<MouseWheel>', lambda e: scroll.yview_scroll(-int(e.delta / 120), 'units'))
+        def scroll_settings(event):
+            if event.num in (4, 5):
+                units = -1 if event.num == 4 else 1
+            else:
+                units = -int(event.delta / 120)
+            if units:
+                scroll.yview_scroll(units, 'units')
+            return 'break'
+
+        wheel_events = ('<MouseWheel>', '<Button-4>', '<Button-5>')
+        for sequence in wheel_events:
+            self.root.bind(sequence, scroll_settings)
         ttk.Label(panel, text='Slideshow met ticker', font=('Arial', 17, 'bold')).grid(row=0, column=0, columnspan=3, sticky='w', pady=(0, 16))
         panel.columnconfigure(0, weight=1)
         self.option_groups = {}
-        for row, section, title in ((1, 'Slideshow', 'Algemene opties'),
+        for row, section, title in ((1, 'Slideshow', 'Presentatie'),
                                     (2, 'Ticker', 'Opties voor ticker'),
                                     (3, 'LiveScores', 'Opties voor uitslagenticker')):
             group = ttk.LabelFrame(panel, text=title, padding=14)
@@ -183,6 +194,12 @@ class Settings:
             ttk.Entry(group, textvariable=var).grid(row=row, column=1, sticky='ew', pady=6)
             if browse:
                 ttk.Button(group, text='Bladeren.', command=lambda: self.choose_folder(var)).grid(row=row, column=2, padx=(8, 0))
+
+        def color_field(row, label, section, key):
+            field(row, label, section, key)
+            ttk.Button(self.option_groups[section], text='Kiezen.',
+                       command=lambda: self.choose_color(section, key)).grid(
+                           row=row, column=2, padx=(8, 0))
 
         field(1, 'Afbeeldingsmap', 'Slideshow', 'ImageFolder', browse=True)
         field(2, 'Seconden per foto', 'Slideshow', 'DisplaySeconds')
@@ -222,8 +239,7 @@ class Settings:
         field(10, 'Snelheid (px/s)', 'Ticker', 'Speed')
         field(11, 'Ruimte herhaling (px)', 'Ticker', 'GapPixels')
         for row, label, key in ((12, 'Tekstkleur', 'TextColor'), (13, 'Achtergrondkleur', 'BackgroundColor')):
-            field(row, label, 'Ticker', key)
-            ttk.Button(ticker, text='Kiezen.', command=lambda k=key: self.choose_color(k)).grid(row=row, column=2, padx=(8, 0))
+            color_field(row, label, 'Ticker', key)
         self.values[('LiveScores', 'Enabled')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'Enabled'))
         live_options = ttk.Frame(live)
         live_options.grid(row=14, column=0, columnspan=3, sticky='w', pady=6)
@@ -254,6 +270,12 @@ class Settings:
                                      values=sorted(self.club_labels, key=str.casefold), state='readonly')
         self.club_box.bind('<<ComboboxSelected>>', self.select_club)
         self.club_box.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(0, 8))
+        # Een gesloten combobox mag niet door het muiswiel van waarde veranderen.
+        # De geopende keuzelijst is een afzonderlijke Tk-listbox en behoudt
+        # haar eigen muiswielbediening.
+        for box in (self.division_box, self.club_box):
+            for sequence in wheel_events:
+                box.bind(sequence, scroll_settings)
         first, last = week_dates()
         for column, key, label, default in ((0, 'Start', 'Van', first), (1, 'End', 'Tot en met', last)):
             ttk.Label(period, text=label).grid(row=5, column=column, sticky='w', pady=(0,6))
@@ -271,10 +293,12 @@ class Settings:
         field(20, 'Lettergrootte bovenaan', 'LiveScores', 'FontSize')
         field(21, 'Snelheid bovenaan (px/s)', 'LiveScores', 'Speed')
         field(22, 'Verversen om (seconden)', 'LiveScores', 'RefreshSeconds')
+        color_field(23, 'Tekstkleur', 'LiveScores', 'TextColor')
+        color_field(24, 'Achtergrondkleur', 'LiveScores', 'BackgroundColor')
         self.values[('LiveScores', 'ShowCheckTime')] = tk.BooleanVar(value=conf.getboolean('LiveScores', 'ShowCheckTime'))
-        ttk.Checkbutton(live, text='Tijdstip van controle op het scherm tonen', variable=self.values[('LiveScores', 'ShowCheckTime')]).grid(row=23, column=0, columnspan=3, sticky='w', pady=6)
+        ttk.Checkbutton(live, text='Tijdstip van controle op het scherm tonen', variable=self.values[('LiveScores', 'ShowCheckTime')]).grid(row=25, column=0, columnspan=3, sticky='w', pady=6)
         self.live_status = tk.StringVar(value='Kies alle matchen van onze club of een bepaalde reeks en periode.')
-        ttk.Label(live, textvariable=self.live_status, wraplength=700).grid(row=24, column=0, columnspan=3, sticky='w')
+        ttk.Label(live, textvariable=self.live_status, wraplength=700).grid(row=26, column=0, columnspan=3, sticky='w')
         self.restore_divisions()
         self.division_queue = queue.Queue()
         self.root.after(150, self.load_divisions)
@@ -375,8 +399,8 @@ class Settings:
         if folder:
             var.set(folder)
 
-    def choose_color(self, key):
-        var = self.values[('Ticker', key)]
+    def choose_color(self, section, key):
+        var = self.values[(section, key)]
         color = colorchooser.askcolor(color=var.get(), parent=self.root)[1]
         if color:
             var.set(color.upper())
@@ -397,8 +421,12 @@ class Settings:
                 value = float(conf.get('Ticker', key)) if key == 'Speed' else int(conf.get('Ticker', key))
                 if value < minimum:
                     raise ValueError(f'{key} moet minstens {minimum} zijn.')
-            for key in ('TextColor', 'BackgroundColor'):
-                self.root.winfo_rgb(conf.get('Ticker', key))
+            for section, label in (('Ticker', 'Tekstticker'), ('LiveScores', 'Uitslagenticker')):
+                for key, color_label in (('TextColor', 'tekstkleur'), ('BackgroundColor', 'achtergrondkleur')):
+                    try:
+                        self.root.winfo_rgb(conf.get(section, key))
+                    except tk.TclError as exc:
+                        raise ValueError(f'{label}: ongeldige {color_label}.') from exc
             if conf.getboolean('LiveScores', 'Enabled'):
                 source = conf.get('LiveScores', 'Source')
                 if not livescores.valid_source(source):

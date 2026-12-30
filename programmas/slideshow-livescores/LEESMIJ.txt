@@ -1,3 +1,15 @@
+VERSIE 19 - RUIMTE BIJ PLOEGLOGO'S
+Zichtbare ploeglogo's krijgen een extra spatie naast de ploegnaam,
+aangepast aan de lettergrootte. Zonder logo's verandert de ticker niet.
+Vervang alleen de executable. Bewaar settings.ini, competitions.json en afbeeldingen.
+
+VERSIE 18 - KLEUREN UITSLAGENTICKER EN KEUZELIJSTEN
+De groep Algemene opties heet nu Presentatie.
+Kies tekst- en achtergrondkleur van de uitslagenticker rechtstreeks in de instellingen.
+Scrollen over een gesloten competitie- of clubkeuzelijst wijzigt de keuze niet.
+Open de keuzelijst om door de opties te scrollen.
+Vervang alleen de executable. Bewaar settings.ini, competitions.json en afbeeldingen.
+
 VERSIE 17 - BEVEILIGINGSUPDATE
 Pillow 13.0.0 vervangt Pillow 12.3.0. De uitvoerbare versie bevat de nieuwe bibliotheek.
 De slides blijven JPEG, PNG, BMP en WebP; maximaal 128 MiB en 40 miljoen pixels.
@@ -124,9 +136,9 @@ foutmelding. Het tijdstip verschijnt alleen als de optie daarvoor aanstaat. Bij 
 wedstrijd staat er 'niet bijgewerkt' bij die wedstrijd. Dit voorkomt dat
 een oude score ongemerkt als actuele score wordt getoond.
 
-De kleur van de bovenste balk kun je in settings.ini onder [LiveScores]
-aanpassen met textcolor en backgroundcolor. De kleuren van de onderste
-balk kun je in het instellingenvenster aanpassen.
+De tekst- en achtergrondkleur van beide balken kun je in het instellingenvenster
+aanpassen. De kleuren blijven apart bewaard onder [LiveScores] en [Ticker]
+in settings.ini met textcolor en backgroundcolor.
 
 Op een andere pc: kopieer het programma en settings.ini samen, kopieer ook
 je afbeeldingen of wijs een bereikbare afbeeldingsmap aan.

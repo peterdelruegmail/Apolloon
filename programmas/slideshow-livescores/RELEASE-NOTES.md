@@ -1,10 +1,20 @@
-## Slideshow v17 – beveiligingsupdate
+## Slideshow v19 – ruimte naast ploeglogo’s
 
-- Pillow bijgewerkt van 12.3.0 naar 13.0.0. Dit verhelpt bekende kwetsbaarheden in de afbeeldingsbibliotheek; de overige functionaliteit blijft behouden.
-- Lokale slides worden vóór conversie gecontroleerd op ondersteund afbeeldingsformaat (JPEG, PNG, BMP of WebP), bestandsgrootte (maximaal 128 MiB) en afmetingen (maximaal 40 miljoen pixels). Onleesbare en te grote afbeeldingen worden gemeld zonder de slideshow te stoppen.
-- Ook de ploeglogo's worden uitsluitend in bekende rasterformaten gelezen. De bestaande grenzen voor logobestanden en pixels blijven van toepassing.
-- Permanente Windows-buildworkflow met gepinde bouwversies, automatische regressietests en een rooktest van de verpakte executable.
+- Een extra spatie naast elk zichtbaar ploeglogo in de uitslagenticker, met de grootte van de spatie aangepast aan het tickerlettertype.
+- Bij ontbrekende of uitgeschakelde logo’s blijft de tekstweergave onveranderd.
+- Alle verbeteringen uit v18 blijven behouden.
+
+**Bijwerken:** vervang alleen `Slideshow-livescores.exe`. Bewaar `settings.ini`, `competitions.json` en afbeeldingen.
+
+**Controles:** Windows-regressietests voor de plaatsing, lettergrootte en ontbrekende logo’s, de v18-instellingen en de gebouwde executable. De fysieke schermen van de sporthal moeten nog ter plaatse worden getest.
+
+## Slideshow v18 – instellingen en kleuren
+
+- Onder **Opties voor uitslagenticker** kunnen tekst- en achtergrondkleur nu afzonderlijk worden gekozen, net zoals bij de tekstticker. De bestaande instellingen worden uit de INI geladen en blijven na opslaan behouden.
+- **Algemene opties** heet voortaan **Presentatie**.
+- Scrollen over de gesloten competitie- of clubkeuzelijst verandert de waarde niet meer, maar scrolt door het instellingenvenster. Een geopende lijst kan gewoon worden gescrold en een keuze kan worden gemaakt.
+- Ongeldige kleuren worden gemeld vóór het opslaan; de bestaande INI blijft in dat geval ongewijzigd.
 
 **Bijwerken:** vervang alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, `competitions.json` en afbeeldingen. Nieuw installeren kan met de volledige ZIP; Python installeren is niet nodig.
 
-**Beperkingen:** de geautomatiseerde Windows-tests en rooktest zijn geen praktijktest met de fysieke schermen van de sporthal. De afhankelijkheidscontrole meldt nog één openbaar gemelde kwetsbaarheid zonder beschikbare fix (CVE-2026-137940, ImageMath); de slideshow gebruikt ImageMath niet. Een beveiligingsupdate garandeert geen volledige veiligheid.
+**Controles:** regressietests voor de twee onafhankelijke kleurkiezers, opslaan en tonen van kleuren, validatie van kleurcodes en muiswielbediening van gesloten en geopende keuzelijsten. De praktijktest op de fysieke schermen van de sporthal en een echte scorewijziging moeten nog ter plaatse gebeuren.
