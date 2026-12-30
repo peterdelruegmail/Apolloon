@@ -156,7 +156,7 @@ class SettingsChoiceTests(unittest.TestCase):
             settings.root.withdraw()
             try:
                 self.assertEqual([group.cget('text') for group in settings.option_groups.values()],
-                                 ['Algemene opties', 'Opties voor ticker', 'Opties voor uitslagenticker'])
+                                 ['Presentatie', 'Opties voor ticker', 'Opties voor uitslagenticker'])
                 self.assertIs(settings.textbox.master, settings.option_groups['Ticker'])
                 self.assertIs(settings.division_box.master.master, settings.option_groups['LiveScores'])
                 self.assertTrue(settings.values[('Slideshow', 'FitBetweenTickers')].get())
@@ -200,6 +200,8 @@ class SettingsChoiceTests(unittest.TestCase):
                 self.assertEqual(settings.division_choice.get(), 'Testreeks')
                 error.assert_not_called()
             finally:
+                for callback in settings.root.tk.splitlist(settings.root.tk.call('after', 'info')):
+                    settings.root.after_cancel(callback)
                 settings.root.destroy()
             restored = slideshow.Settings()
             restored.root.withdraw()
@@ -212,6 +214,8 @@ class SettingsChoiceTests(unittest.TestCase):
                 self.assertNotIn(('LiveScores', 'ClubFirst'), restored.values)
                 self.assertIn(livescores.CLUB_LABEL, restored.divisions)
             finally:
+                for callback in restored.root.tk.splitlist(restored.root.tk.call('after', 'info')):
+                    restored.root.after_cancel(callback)
                 restored.root.destroy()
 
 
