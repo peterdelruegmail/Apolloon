@@ -25,6 +25,8 @@ class ScrollingTicker:
         # Tk font sizes are points: use the measured pixel height so logos
         # follow both the selected font size and Windows display scaling.
         height = max(1, self.font.metrics('linespace'))
+        # A visible logo gets one extra space at the current ticker font size.
+        self.logo_padding = 2 + max(1, self.font.measure(' '))
         self.images = {}
         for key, original in (images or {}).items():
             width = max(1, round(original.width * height / original.height))
@@ -48,7 +50,7 @@ class ScrollingTicker:
             chunk = pending.pop(0)
             if isinstance(chunk, tuple):
                 self.offsets.append(self.width)
-                width = self.images[chunk[0]].width() + 4
+                width = self.images[chunk[0]].width() + 2 * self.logo_padding
                 self.chunks.append((chunk, width))
                 self.width += width
                 continue
@@ -84,7 +86,7 @@ class ScrollingTicker:
         text_visible, image_visible = [], []
         for chunk, left in visible:
             if isinstance(chunk, tuple):
-                image_visible.append((self.images[chunk[0]], left + 2))
+                image_visible.append((self.images[chunk[0]], left + self.logo_padding))
             else:
                 text_visible.append((chunk, left))
         while len(self.image_items) < len(image_visible):

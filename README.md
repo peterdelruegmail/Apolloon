@@ -9,7 +9,7 @@
 
 ## Slideshow voor Windows
 
-[Download Slideshow v17](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v17). De bovenste uitslagenticker kan ploeglogo’s tonen; je zet die aan of uit met **Ploeglogo’s tonen**. Bij een update vervang je alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, `competitions.json` en afbeeldingen.
+[Download Slideshow v19](https://github.com/peterdelruegmail/Apolloon/releases/tag/slideshow-v19). De kleuren van de uitslagenticker stel je nu rechtstreeks in het instellingenvenster in. De bovenste uitslagenticker kan ploeglogo’s tonen met extra ruimte naast de ploegnamen; je zet die aan of uit met **Ploeglogo’s tonen**. Bij een update vervang je alleen `Slideshow-livescores.exe`. Bewaar je eigen `settings.ini`, `competitions.json` en afbeeldingen.
 
 ## Rangschikkingen en wedstrijdcontrole
 

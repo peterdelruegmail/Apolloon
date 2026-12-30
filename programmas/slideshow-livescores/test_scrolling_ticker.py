@@ -85,6 +85,22 @@ class LongTickerTests(unittest.TestCase):
         self.assertEqual(self.canvas.itemcget(self.ticker.image_items[0], 'image'), str(self.ticker.images['home']))
         self.assertGreater(self.canvas.coords(self.ticker.image_items[0])[0], self.canvas.coords(self.ticker.items[0])[0])
         self.assertLess(self.canvas.coords(self.ticker.image_items[1])[0], self.canvas.coords(self.ticker.items[2])[0])
+        padding = 2 + max(1, self.ticker.font.measure(' '))
+        home_left = self.canvas.coords(self.ticker.image_items[0])[0]
+        away_right = self.canvas.coords(self.ticker.image_items[1])[0] + self.ticker.images['away'].width()
+        self.assertEqual(home_left - self.ticker.offsets[1], padding)
+        self.assertEqual(self.canvas.coords(self.ticker.items[2])[0] - away_right, padding)
+
+    def test_missing_logo_does_not_add_padding(self):
+        parts = ('Thuis', ('home',), '  20 - 19  ', ('away',), 'Uit')
+        self.ticker.render(parts, self.font, 'white', True, 30, 0, 40, {})
+        width_without_logos = self.ticker.width
+        self.assertEqual([chunk for chunk, _ in self.ticker.chunks],
+                         [parts[0], parts[2], parts[4]])
+        self.assertFalse(self.ticker.image_items)
+        self.ticker.render((parts[0], parts[2], parts[4]), self.font,
+                           'white', True, 30, 0, 40)
+        self.assertEqual(self.ticker.width, width_without_logos)
 
     def test_logo_height_tracks_font_and_keeps_aspect_ratio(self):
         images = {'wide': Image.new('RGBA', (200, 100), 'red')}
@@ -96,7 +112,9 @@ class LongTickerTests(unittest.TestCase):
             logo = self.ticker.images['wide']
             self.assertEqual(logo.height(), height)
             self.assertEqual(logo.width(), height * 2)
-            self.assertEqual(self.ticker.offsets[1], logo.width() + 4)
+            padding = 2 + max(1, self.ticker.font.measure(' '))
+            self.assertEqual(self.ticker.logo_padding, padding)
+            self.assertEqual(self.ticker.offsets[1], logo.width() + 2 * padding)
         prepared = self.ticker.images['wide']
         self.ticker.render(parts, ('Arial', 48, 'bold'), 'white', True,
                            30, -10, 40, images)
