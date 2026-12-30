@@ -22,14 +22,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  compare:
-    name: Wedstrijdcontrole zonder e-mail
-    if: github.event_name != 'workflow_dispatch' || inputs.send_email != true || github.ref != 'refs/heads/main'
+  test:
+    name: Kalenderregressietests zonder secrets
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Controleer toegelaten branch
-        if: github.event_name == 'workflow_dispatch' && inputs.send_email == true
+        if: github.event_name == 'workflow_dispatch' && inputs.send_email == true && github.ref != 'refs/heads/main'
         run: |
           echo 'E-mail versturen is alleen toegestaan vanaf main.'
           exit 1
@@ -42,6 +41,19 @@ jobs:
       - name: Test vergelijking
         run: python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
 
+  compare:
+    name: Wedstrijdcontrole zonder e-mail
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.send_email != true)
+    environment: production-mail
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
       - name: Controleer planning
         id: planning
         env:
@@ -50,6 +62,8 @@ jobs:
 
       - name: Controleer wedstrijden
         if: steps.planning.outputs.run == 'true'
+        env:
+          TWIZZIT_CALENDAR_URL: ${{ secrets.TWIZZIT_CALENDAR_URL }}
         run: python3 .github/scripts/check_match_calendar.py
 
       - name: Bewaar rapport
@@ -63,6 +77,7 @@ jobs:
 
   compare_and_mail:
     name: Wedstrijdcontrole met e-mail
+    needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.send_email == true
     environment: production-mail
     runs-on: ubuntu-24.04
@@ -72,9 +87,6 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-
-      - name: Test vergelijking
-        run: python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
 
       - name: Controleer planning
         id: planning
@@ -90,6 +102,7 @@ jobs:
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           MAIL_TO: ${{ vars.MAIL_TO }}
           SMTP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TWIZZIT_CALENDAR_URL: ${{ secrets.TWIZZIT_CALENDAR_URL }}
         run: |
           if [ -z "$SMTP_PASSWORD" ] || [ -z "$MAIL_FROM" ] || [ -z "$MAIL_TO" ]; then
             echo 'De noodzakelijke mailconfiguratie ontbreekt.'

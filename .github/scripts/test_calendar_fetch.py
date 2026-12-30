@@ -2,6 +2,7 @@
 import datetime as dt
 import importlib.util
 import io
+import os
 from pathlib import Path
 import tempfile
 import threading
@@ -74,7 +75,55 @@ class FetchTests(unittest.TestCase):
         sleep.assert_not_called()
 
 
+FAKE_EXPORT = "https://static.twizzit.com/v2/activity/export/ical?c=FAKE-CALENDAR-CREDENTIAL&o=fake-org&f=fake"
+FAKE_TOKEN = "FAKE-CALENDAR-CREDENTIAL"
+
+
+class ExportConfigurationTests(unittest.TestCase):
+    def test_export_link_is_read_from_environment(self):
+        for suffix in ("?c=fake", "?c=changed&f=other"):
+            url = "https://static.twizzit.com/v2/activity/export/ical" + suffix
+            with self.subTest(suffix=suffix), patch.dict(os.environ, {"TWIZZIT_CALENDAR_URL": url}, clear=True):
+                self.assertEqual(check.twizzit_export_url(), url)
+
+    def test_missing_or_invalid_secret_stops_before_network_or_email(self):
+        invalid = ("", " ", "http://static.twizzit.com/v2/activity/export/ical?c=" + FAKE_TOKEN,
+                   "https://static.twizzit.com.example.test/v2/activity/export/ical?c=" + FAKE_TOKEN,
+                   "https://static.twizzit.com@evil.example/v2/activity/export/ical?c=" + FAKE_TOKEN,
+                   "https://static.twizzit.com/other?c=" + FAKE_TOKEN,
+                   "https://static.twizzit.com/v2/activity/export/ical",
+                   FAKE_EXPORT + "#fragment", FAKE_EXPORT + "\nextra")
+        for value in (None, *invalid):
+            environ = {} if value is None else {"TWIZZIT_CALENDAR_URL": value}
+            with self.subTest(is_missing=value is None), tempfile.TemporaryDirectory() as output, \
+                    patch.dict(os.environ, environ, clear=True), \
+                    patch.object(check, "arguments", return_value=check.arguments(["--send-email", "--output", output])), \
+                    patch.object(check, "fetch") as fetch, patch.object(check, "send_report") as mail, \
+                    patch("sys.stderr", new_callable=io.StringIO) as errors:
+                self.assertEqual(check.main(), 2)
+                self.assertIn("TWIZZIT_CALENDAR_URL", errors.getvalue())
+                self.assertNotIn(FAKE_TOKEN, errors.getvalue())
+                self.assertEqual(list(Path(output).iterdir()), [])
+                fetch.assert_not_called()
+                mail.assert_not_called()
+
+    def test_twizzit_errors_are_useful_without_revealing_url(self):
+        for error, expected in (
+                (urllib.error.HTTPError(FAKE_EXPORT, 403, FAKE_EXPORT, {}, None), "HTTP 403"),
+                (urllib.error.URLError(FAKE_EXPORT), "netwerkfout"),
+                (ValueError(FAKE_EXPORT), "bronantwoord"),
+                (RuntimeError(FAKE_EXPORT), "mislukt")):
+            result = check.twizzit_error_message(error)
+            self.assertIn(expected, result)
+            self.assertNotIn(FAKE_TOKEN, result)
+
+
 class CollectionTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"TWIZZIT_CALENDAR_URL": FAKE_EXPORT})
+        env.start()
+        self.addCleanup(env.stop)
+
     def fixture(self):
         return dict(id="123", title="Schoten - Apolloon", date="1999-01-01",
                     time="12:45", team="D1", opponent="schoten", home=False, location="Zaal")
@@ -105,6 +154,8 @@ class CollectionTests(unittest.TestCase):
             report = Path(output, "rapport.txt").read_text(encoding="utf-8")
             self.assertIn("Clubee: 1 wedstrijden", report)
             self.assertIn("Geen verschillen gevonden", report)
+            self.assertNotIn(FAKE_TOKEN, report)
+            self.assertNotIn(FAKE_TOKEN, Path(output, "rapport.html").read_text(encoding="utf-8"))
             self.assertIn("Versie wedstrijdcontrole: " + check.VERSION, report)
             self.assertIn("Versie wedstrijdcontrole: " + check.VERSION,
                           Path(output, "rapport.html").read_text(encoding="utf-8"))
@@ -127,6 +178,27 @@ class CollectionTests(unittest.TestCase):
             text, recipient, markup = mail.call_args.args
             self.assertEqual((text, recipient), (report, check.arguments([]).recipient))
             self.assertIn("ONVOLLEDIGE CONTROLE", markup)
+
+    def test_twizzit_secret_is_not_leaked_in_failed_report_or_mail(self):
+        def fetch(url):
+            if url == FAKE_EXPORT:
+                raise urllib.error.HTTPError(url, 403, "Failed " + FAKE_TOKEN, {}, None)
+            raise ConnectionError("Clubee offline")
+
+        with tempfile.TemporaryDirectory() as output, \
+                patch.object(check, "arguments", return_value=check.arguments(["--send-email", "--output", output])), \
+                patch.object(check, "fetch", side_effect=fetch) as source, \
+                patch.object(check, "send_report") as mail, \
+                patch("sys.stdout", new_callable=io.StringIO) as logs:
+            self.assertEqual(check.main(), 1)
+            source.assert_any_call(FAKE_EXPORT)
+            for name in ("rapport.txt", "rapport.html"):
+                report = Path(output, name).read_text(encoding="utf-8")
+                self.assertIn("HTTP 403", report)
+                self.assertNotIn(FAKE_TOKEN, report)
+            mail.assert_called_once()
+            self.assertNotIn(FAKE_TOKEN, str(mail.call_args))
+            self.assertNotIn(FAKE_TOKEN, logs.getvalue())
 
     def test_source_failures_still_produce_an_incomplete_report_without_mail(self):
         with tempfile.TemporaryDirectory() as output, \

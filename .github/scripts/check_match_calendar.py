@@ -10,23 +10,55 @@ from pathlib import Path
 import re
 import smtplib
 import ssl
+import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 ROOT = "https://www.clubee.com/handballbelgium"
-ICAL = ("https://static.twizzit.com/v2/activity/export/ical?"
-        "c=ZHJaenhkRTBzKzVjRDk3dnlNd3FHQT09&"
-        "o=Yjl3SUZteEZTK0ltRVZBeHlTa3lodz09&"
-        "f=eyJjIjpudWxsLCJnIjpudWxsLCJyIjpbXSwiZ2MiOltdLCJhdCI6WyIzIl0sImFzdCI6W119")
 TZ = ZoneInfo("Europe/Brussels")
 DEFAULT_MAIL_FROM = "peter.delrue@gmail.com"
 DEFAULT_MAIL_TO = "peter.delrue@gmail.com"
 MAX_RESPONSE_BYTES = 12_000_000
+TWIZZIT_SECRET_NAME = "TWIZZIT_CALENDAR_URL"
+
+
+def twizzit_export_url():
+    """Read the export credential only at execution time; never log its value."""
+    url = os.environ.get(TWIZZIT_SECRET_NAME, "").strip()
+    if not url:
+        raise ValueError(f"{TWIZZIT_SECRET_NAME} ontbreekt.")
+    try:
+        if any(ord(char) < 33 or ord(char) == 127 for char in url):
+            raise ValueError()
+        parsed = urllib.parse.urlsplit(url)
+        if (parsed.scheme != "https" or parsed.netloc.lower() != "static.twizzit.com"
+                or parsed.path != "/v2/activity/export/ical" or not parsed.query
+                or parsed.fragment):
+            raise ValueError()
+    except ValueError:
+        # Even parsing errors may embed the original URL.
+        raise ValueError(f"{TWIZZIT_SECRET_NAME} moet een geldige HTTPS-Twizzit-iCal-exportlink zijn.") from None
+    return url
+
+
+def twizzit_error_message(exc):
+    """Report source failures without including credential-bearing URLs or content."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return f"Twizzit: HTTP {exc.code}"
+    if isinstance(exc, UnicodeDecodeError):
+        return "Twizzit: ongeldige UTF-8 in bronantwoord."
+    if isinstance(exc, ValueError):
+        return "Twizzit: bronantwoord onleesbaar of te groot."
+    if isinstance(exc, (TimeoutError, urllib.error.URLError, ConnectionError,
+                        http.client.IncompleteRead)):
+        return "Twizzit: netwerkfout of onderbroken bronantwoord."
+    return "Twizzit: ophalen of verwerken mislukt."
 
 
 def fetch(url, api=False):
@@ -314,7 +346,7 @@ def compare(clubee, twizzit):
     return rows, extras, len(pairs)
 
 
-TWIZZIT_CALENDAR = "https://apolloon-spurs.be/?oid=40188&pid=134839"
+TWIZZIT_PUBLIC_CALENDAR = "https://apolloon-spurs.be/?oid=40188&pid=134839"
 
 
 def report_entries(clubee, twizzit):
@@ -434,7 +466,7 @@ def render_report(clubee, twizzit, errors, today):
         rows.append(f'<tr><th colspan="2" style="text-align:left;background:{color};padding:8px">'
                     f'{escape(title)}<br><span style="font-weight:normal">{escape(label)}</span></th></tr>'
                     '<tr>' + cell(game, "Clubee", label, changes) + cell(other, "Twizzit", label, changes) + '</tr>')
-    lines += [*REPORT_NOTES, "Clubee: " + ROOT, "Twizzit-kalender: " + TWIZZIT_CALENDAR]
+    lines += [*REPORT_NOTES, "Clubee: " + ROOT, "Twizzit-kalender: " + TWIZZIT_PUBLIC_CALENDAR]
     metadata = "<br>".join(map(escape, header))
     warnings = ('<p style="background:#ffe5e5;padding:8px">Onvolledige broncontrole:</p><ul>'
                 + "".join(f"<li>{escape(error)}</li>" for error in errors) + "</ul>") if errors else ""
@@ -449,7 +481,7 @@ def render_report(clubee, twizzit, errors, today):
               f'color:#232032;max-width:900px;margin:auto"><h1 style="font-size:21px">{heading}</h1>'
               f'<p>{metadata}</p>{warnings}{table}<ul>{notes}</ul>'
               f'<p><a href="{ROOT}">Clubee</a> · '
-              f'<a href="{TWIZZIT_CALENDAR}">Twizzit-kalender</a></p></main>')
+              f'<a href="{TWIZZIT_PUBLIC_CALENDAR}">Twizzit-kalender</a></p></main>')
     return "\n".join(lines), markup
 
 
@@ -489,13 +521,19 @@ def arguments(argv=None):
 
 def main():
     args = arguments()
+    try:
+        export_url = twizzit_export_url()
+    except ValueError as exc:
+        # Configuration errors must fail before network requests, reports or mail.
+        print(str(exc), file=sys.stderr)
+        return 2
     today = dt.datetime.now(TZ).date()
     errors, games, twizzit = [], {}, []
     verified = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         # Share the worker limit across all sources. Detail requests can start
         # while the last competition pages are still downloading.
-        twizzit_request = pool.submit(fetch, ICAL)
+        twizzit_request = pool.submit(fetch, export_url)
         menu_request = pool.submit(fetch, ROOT)
         details = {}
         try:
@@ -523,7 +561,7 @@ def main():
         try:
             twizzit = parse_ical(twizzit_request.result())
         except Exception as exc:
-            errors.append("Twizzit: " + type(exc).__name__ + ": " + str(exc))
+            errors.append(twizzit_error_message(exc))
     if not games:
         errors.append("Geen Apolloon-wedstrijden herkend in Clubee.")
     twizzit = [t for t in twizzit if t["date"] >= today.isoformat()]
