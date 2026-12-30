@@ -19,11 +19,11 @@ bewaard; scores worden bij elke ingestelde controle opnieuw opgehaald.
 Een mislukte reekscontrole geeft een foutmelding, zodat een onvolledige kalender
 niet ongemerkt als volledig wordt getoond. De eerste clubcontrole kan langer duren.
 
-## Algemene opties en tickers
+## Presentatie en tickers
 
-Het instellingenvenster heeft drie omlijnde delen: **Algemene opties**, **Opties voor ticker** en **Opties voor uitslagenticker**.
+Het instellingenvenster heeft drie omlijnde delen: **Presentatie**, **Opties voor ticker** en **Opties voor uitslagenticker**.
 
-Onder **Algemene opties** staat **Volledige slide tonen tussen zichtbare tickers**.
+Onder **Presentatie** staat **Volledige slide tonen tussen zichtbare tickers**.
 Deze optie staat standaard aan, ook bij bestaande instellingen. Alleen zichtbare
 balken nemen ruimte in: de uitslagenticker bovenaan en de tekstticker onderaan.
 De volledige afbeelding wordt met behoud van de beeldverhouding vergroot of
@@ -62,6 +62,14 @@ py -m PyInstaller --onefile --windowed --name Slideshow-livescores slideshow.py
 Kopieer `competitions.json` en `settings.ini` naast de exe in de map `dist`. Plaats daar ook de afbeeldingsmap of kies je eigen map via de instellingen.
 
 ## Uitslagenticker
+
+Stel onder **Opties voor uitslagenticker** de **Tekstkleur** en **Achtergrondkleur**
+in met de kleurkiezer of een geldige kleurcode. De twee balken behouden elk hun
+eigen kleuren in `settings.ini` (`LiveScores` en `Ticker`). Bij gesloten
+competitie- en clubkeuzelijsten scrolt het muiswiel door het instellingenvenster,
+zonder de selectie te wijzigen. Open de keuzelijst om door de opties te scrollen
+en selecteer vervolgens de gewenste waarde.
+
 
 De uitslagenticker tekent alleen de zichtbare korte tekststukken. Dit voorkomt
 het stilvallen van lange lijsten met alle Apolloon-wedstrijden wanneer Windows
