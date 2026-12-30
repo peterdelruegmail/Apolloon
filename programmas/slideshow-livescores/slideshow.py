@@ -306,7 +306,7 @@ class Settings:
         buttons.grid(row=25, column=0, columnspan=3, sticky='e', pady=(18, 0))
         ttk.Button(buttons, text='Opslaan', command=self.save).pack(side='left', padx=5)
         ttk.Button(buttons, text='Opslaan en starten', command=self.start).pack(side='left', padx=5)
-        ttk.Label(panel, text='Tijdens afspelen: F2 of Esc instellingen    F11 venster/volledig scherm').grid(row=26, column=0, columnspan=3, sticky='w', pady=(18, 0))
+        ttk.Label(panel, text='Tijdens afspelen: F2 of Esc instellingen  |  F11 venster/volledig scherm').grid(row=26, column=0, columnspan=3, sticky='w', pady=(18, 0))
 
     def select_club(self, event):
         self.values[('LiveScores', 'Club')].set(self.club_labels[self.club_choice.get()])

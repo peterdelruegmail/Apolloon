@@ -40,6 +40,12 @@ class SettingsTests(unittest.TestCase):
         return (group.grid_slaves(row=row, column=1)[0],
                 group.grid_slaves(row=row, column=2)[0])
 
+    def test_playback_shortcut_hint_has_readable_separator(self):
+        panel = self.settings.option_groups['Slideshow'].master
+        labels = [str(widget.cget('text')) for widget in panel.winfo_children()
+                  if isinstance(widget, slideshow.ttk.Label)]
+        self.assertIn('Tijdens afspelen: F2 of Esc instellingen  |  F11 venster/volledig scherm', labels)
+
     def test_presentation_and_independent_color_controls(self):
         self.assertEqual(self.settings.option_groups['Slideshow'].cget('text'), 'Presentatie')
         cases = (
