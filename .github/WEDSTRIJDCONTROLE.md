@@ -3,7 +3,7 @@
 FastCron start de workflow iedere donderdag om 05:56 uur in Europe/Brussels via
 `workflow_dispatch` op `main`, met `send_email: true`. De workflow vergelijkt de
 komende Apolloon-wedstrijden uit het huidige openbare Clubee-seizoen met de
-openbare Twizzit-wedstrijdexport. Zomer- en wintertijd volgen de ingestelde tijdzone.
+Twizzit-wedstrijdexport via een afgeschermde configuratiewaarde. Zomer- en wintertijd volgen de ingestelde tijdzone.
 
 De automatische GitHub-planning om 05:56 en de inhaalcontrole om 08:47 zijn
 uitgeschakeld: FastCron verzorgt de wekelijkse start. De workflow blijft actief
@@ -18,11 +18,16 @@ De controle verandert niets in Clubee of Twizzit.
 ## Versie herkennen
 
 De wedstrijdcontrole heeft een eigen versienummer, los van de slideshow.
-De huidige versie is **1.3.1**: Sportcentrum Mimosa Kortrijk wordt ook met het
+De huidige versie is **1.3.2**: de Twizzit-iCal-exportlink wordt uitsluitend via
+`TWIZZIT_CALENDAR_URL` uit het environment `production-mail` gelezen. De tests op
+ontwikkelbranches gebruiken geen secrets of echte kalenderexport. Ontbrekende
+of ongeldige configuratie stopt de controle vóór ophalen en mailen; fouten bij
+het ophalen worden gemeld zonder de exportlink of tokens.
+De bestaande verbeteringen van v1.3.1 blijven behouden: Sportcentrum Mimosa Kortrijk wordt ook met het
 Mimosalaan-adres als dezelfde zaal herkend. Zaalverschillen worden alleen bij
 thuiswedstrijden gecontroleerd. De afwijkingen staan in één chronologische lijst, met Clubee en
 Twizzit naast elkaar in de e-mail en het HTML-rapport. Het onderwerp van iedere e-mail eindigt
-op `- v1.3.1`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
+op `- v1.3.2`; bovenaan het rapport in de mail, `rapport.txt` en `rapport.html`
 staat dezelfde versie. Dit geldt ook voor een onvolledige controle.
 Op GitHub staat daarnaast de broncodecommit in het rapport, zodat de exacte
 uitgevoerde code terug te vinden is.
@@ -50,25 +55,49 @@ Het Gmail-appwachtwoord moet altijd bij MAIL_FROM horen.
 1. Maak voor het verzendaccount een Gmail-appwachtwoord:
    https://myaccount.google.com/apppasswords . Hiervoor is tweestapsverificatie nodig.
    Zie https://support.google.com/mail/answer/185833 .
-2. Open https://github.com/peterdelruegmail/Apolloon/settings/secrets/actions/new
-   en sla het appwachtwoord op als repository secret GMAIL_APP_PASSWORD.
+2. Open GitHub > Settings > Environments > production-mail > Environment secrets
+   en sla het appwachtwoord op als `GMAIL_APP_PASSWORD`.
 3. Stel MAIL_FROM en MAIL_TO in zoals hierboven beschreven.
-4. Start een handmatige uitvoering met e-mail ingeschakeld en controleer de inbox.
+4. Stel ook de Twizzit-exportlink in zoals hieronder beschreven. Start daarna
+   eerst een proefcontrole zonder e-mail; controleer vervolgens bij een
+   toegelaten mailuitvoering de inbox.
 
 Verzending loopt via smtp.gmail.com:587 met STARTTLS. Zet wachtwoorden nooit in
 broncode of chat. Zonder GMAIL_APP_PASSWORD mislukt verzending met een duidelijke
 melding. Een ontbrekende mailconfiguratie wordt nooit als verzonden gemeld.
 
 De workflow staat in .github/workflows/check-match-calendar.yml. De planning werkt
-vanaf de standaardbranch main. Pushes testen en maken een rapport zonder e-mail.
-Via Actions > Wekelijkse wedstrijdcontrole > Run workflow kan een handmatige test
-worden gestart. Alleen met het vakje voor e-mail aangevinkt wordt dan mail verstuurd.
+vanaf de standaardbranch main. Pushes naar een taakbranch voeren uitsluitend
+offline regressietests uit, zonder secrets. Pushes naar main en handmatige
+starts op main zonder mail maken een echt rapport; daarbij wordt alleen de
+Twizzit-exportlink als omgevingsvariabele aan het script doorgegeven.
+Via Actions > Wekelijkse wedstrijdcontrole > Run workflow op main kan een
+handmatige test worden gestart. Alleen met het vakje voor e-mail aangevinkt
+wordt dan mail verstuurd.
 Na succesvolle SMTP-overdracht moet ontvangst nog in de inbox worden gecontroleerd.
+
+## Twizzit-exportlink beveiligen
+
+Maak in GitHub onder Settings > Environments > production-mail > Environment
+secrets een secret `TWIZZIT_CALENDAR_URL` met de volledige HTTPS iCalendar-exportlink
+van Twizzit (inclusief queryparameters). Gebruik de iCal-export, niet de publieke
+kalenderpagina van de club. Beperk het environment bij Deployment branches and tags
+tot de branch `main`; geef de exportlink niet door aan branch- of PR-tests.
+Zet de volledige link nooit in code, logs, documentatie of artifacts.
+
+Oude links die eerder in Git zijn vastgelegd, blijven in de Git-geschiedenis en
+eventuele kopieën te vinden. Laat een nieuwe exportlink genereren of intrekken
+bij Twizzit wanneer dit mogelijk is, en vervang vervolgens de environment-secret.
+De openbare Clubee-link en de openbare kalenderpagina van Apolloon in het
+rapport blijven zichtbaar; dit zijn niet de Twizzit-exportlink.
 
 ## Rapport en beperkingen
 
-Elke uitvoering bewaart rapport.txt en rapport.html als workflowartifact
-wedstrijdcontrole gedurende 30 dagen, ook wanneer ophalen of verzenden mislukt.
+Elke echte kalendercontrole op main bewaart rapport.txt en rapport.html als workflowartifact
+wedstrijdcontrole gedurende 30 dagen als een rapport is gemaakt, ook wanneer
+ophalen of verzenden mislukt. De artifactinhoud is beschikbaar voor ingelogde
+GitHub-gebruikers wanneer de repository publiek is. De exportlink staat niet in
+het rapport; interne rapportgegevens kunnen wel zichtbaar zijn.
 Ook zonder verschillen wordt bij een geplande uitvoering een rapport verstuurd.
 De e-mail bevat zowel HTML als platte tekst. De tabel markeert afwijkende datums,
 uren en locaties (alleen bij thuiswedstrijden), en benoemt welke bron geen kandidaat geeft. Een onzekere
@@ -116,7 +145,8 @@ ongeldige UTF-8 en antwoorden groter dan 12 MB worden direct als bronfout gemeld
 Een te groot antwoord wordt nooit afgekapt als volledige kalender gebruikt.
 
 Bij een push naar een `codex/`-taakbranch die de kalendercode, kalendertests,
-rapportopmaak of workflow wijzigt, lopen dezelfde controles zonder e-mail.
+rapportopmaak of workflow wijzigt, lopen de regressietests zonder netwerk,
+secret of e-mail. Een echte controle zonder e-mail gebeurt op main.
 
 ## Lokaal controleren
 
@@ -124,6 +154,10 @@ Python 3.11 of nieuwer, zonder extra bibliotheken op Linux:
 
     python3 -m unittest discover -s .github/scripts -p 'test*calendar*.py'
     python3 .github/scripts/check_match_calendar.py --output /tmp/wedstrijdcontrole
+
+Stel vóór de tweede opdracht de omgevingsvariabele `TWIZZIT_CALENDAR_URL` in
+via een beveiligde lokale configuratie. De regressietests hebben die waarde
+niet nodig. Gebruik geen echte exportlink in broncode of shellgeschiedenis.
 
 Op Windows kan het Python-pakket tzdata nodig zijn voor Europe/Brussels.
 De opdracht zonder --send-email verstuurt niets. Het programma leest MAIL_FROM
